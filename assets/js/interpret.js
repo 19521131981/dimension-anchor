@@ -1447,9 +1447,9 @@
        同一条记录只扣一次（写 charged 标记），刷新或继续查看不会重复扣；
        只对「刚抽完 30 分钟内第一次打开」的记录计费，翻旧档案不扣。 */
     var ACC = window.DA_ACCESS;
-    var created = rec.at || rec.createdAt || 0;
-    var justDrawn = !!(legacy && legacy.id === rec.id) && created &&
-      (Date.now() - created < 30 * 60 * 1000);
+    /* 判据只用「这条记录是不是刚刚那次抽牌」（DA_LAST_READING 的 id 与它一致）。
+       原来还加了 30 分钟时间窗，结果抽完牌隔了半小时才点「开始解读」就不扣次数了。 */
+    var justDrawn = !!(legacy && legacy.id === rec.id);
     if (ACC && typeof ACC.canUse === 'function' && !rec.charged && justDrawn) {
       if (!ACC.canUse()) { showNeedQuota(); bindGlobal(); return; }
       ACC.consume();
