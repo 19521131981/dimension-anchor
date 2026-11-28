@@ -1,0 +1,119 @@
+/* ══════════════════════════════════════════════════════════════════════
+   DIMENSION ANCHOR — 全站公告 & 补偿到账
+   ----------------------------------------------------------------------
+   任何页面都会执行：已登录 → 自动领取云端待发的次数 → 弹一次公告。
+   次数本身存在本机（DA_ACCESS），所以「到账」只能是用户打开页面时领取；
+   这里把领取做成与页面无关，用户在哪儿都能收到。
+   ══════════════════════════════════════════════════════════════════════ */
+(function () {
+  'use strict';
+
+  var SEEN = 'DA_NOTICE_20261129C';
+  var busy = false;
+
+  function loadScript(src) {
+    return new Promise(function (resolve) {
+      var s = document.createElement('script');
+      s.src = src;
+      s.async = true;
+      s.onload = resolve;
+      s.onerror = resolve;
+      document.head.appendChild(s);
+    });
+  }
+
+  /* 页面上没引次数组件时补一份，保证在任何页面都能领取 */
+  function ensureParts() {
+    var jobs = [];
+    if (!window.DA_ACCESS) jobs.push(loadScript('assets/js/da-access.js?v=20261129n'));
+    if (!window.DA_USERCODE) jobs.push(loadScript('assets/js/da-usercode.js?v=20261129n'));
+    return Promise.all(jobs);
+  }
+
+  function style() {
+    if (document.getElementById('danotice-style')) return;
+    var s = document.createElement('style');
+    s.id = 'danotice-style';
+    s.textContent = [
+      '.danotice{position:fixed;inset:0;z-index:200;display:grid;place-items:center;padding:22px;',
+      'background:rgba(10,6,22,.7);opacity:0;transition:opacity .3s ease}',
+      '.danotice.is-on{opacity:1}',
+      '.danotice__box{width:min(92vw,352px);padding:26px 22px 18px;border-radius:16px;text-align:center;',
+      'background:linear-gradient(168deg,rgba(48,33,78,.99),rgba(26,18,45,.99));',
+      'border:1px solid rgba(215,197,164,.42);box-shadow:0 30px 70px -28px rgba(0,0,0,.85);',
+      'color:#F7F0FF;transform:translateY(10px);transition:transform .3s ease}',
+      '.danotice.is-on .danotice__box{transform:none}',
+      '.danotice__k{margin:0 0 9px;font-size:9.5px;letter-spacing:.3em;color:rgba(240,220,180,.7)}',
+      '.danotice__t{margin:0 0 12px;font-family:var(--serif,serif);font-size:20px;letter-spacing:.1em;color:#FFEFC9}',
+      '.danotice__d{margin:0 0 18px;font-size:13px;line-height:1.95;color:rgba(240,232,255,.84)}',
+      '.danotice__d b{color:#FFE3A8;font-weight:600}',
+      '.danotice__btn{width:100%;padding:11px 0;border-radius:999px;cursor:pointer;font-size:13px;',
+      'letter-spacing:.16em;color:#FFF8E8;border:1px solid rgba(215,197,164,.5);',
+      'background:linear-gradient(180deg,rgba(126,94,200,.92),rgba(74,52,140,.92))}'
+    ].join('');
+    document.head.appendChild(s);
+  }
+
+  function show(added) {
+    style();
+    var el = document.createElement('div');
+    el.className = 'danotice';
+    el.innerHTML =
+      '<div class="danotice__box" role="dialog" aria-modal="true" aria-label="补偿公告">' +
+        '<p class="danotice__k">FROM THE STARS</p>' +
+        '<h2 class="danotice__t">刚刚的解读崩了</h2>' +
+        '<p class="danotice__d">' +
+          '抱歉，刚才解读通道被挤爆了，现在已恢复正常。<br>' +
+          (added > 0
+            ? '补偿夫人们 <b>' + added + ' 次</b>，已经放进你的次数里了。'
+            : '补偿夫人们 <b>2 次</b>，已经放进你的次数里了。') +
+        '</p>' +
+        '<button class="danotice__btn" type="button">收下</button>' +
+      '</div>';
+    document.body.appendChild(el);
+    requestAnimationFrame(function () { el.classList.add('is-on'); });
+    var btn = el.querySelector('.danotice__btn');
+    function close() {
+      el.classList.remove('is-on');
+      setTimeout(function () { el.remove(); }, 320);
+    }
+    btn.addEventListener('click', close);
+    el.addEventListener('click', function (e) { if (e.target === el) close(); });
+    btn.focus();
+  }
+
+  function run() {
+    if (busy) return;
+    if (!window.DA_AUTH || typeof DA_AUTH.uid !== 'function' || !DA_AUTH.uid()) return;
+    if (localStorage.getItem(SEEN) === '1') return;
+    busy = true;
+
+    ensureParts().then(function () {
+      if (!window.DA_USERCODE || typeof DA_USERCODE.claimAll !== 'function') {
+        busy = false;
+        localStorage.setItem(SEEN, '1');
+        show(0);
+        return;
+      }
+      DA_USERCODE.claimAll().then(function (r) {
+        busy = false;
+        localStorage.setItem(SEEN, '1');
+        show((r && r.added) || 0);
+      }).catch(function () {
+        busy = false;
+        localStorage.setItem(SEEN, '1');
+        show(0);
+      });
+    });
+  }
+
+  function boot() {
+    setTimeout(run, 1200);
+    if (window.DA_AUTH && typeof DA_AUTH.onChange === 'function') {
+      DA_AUTH.onChange(function () { setTimeout(run, 800); });
+    }
+  }
+
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot);
+  else boot();
+})();
