@@ -50,8 +50,12 @@ module.exports = async function (req, res) {
 
   try {
     const prompt = CORE.interpretPrompt(ctx);
-    const r = await callModel([prompt.system, prompt.user],
-      { temperature: 0.92, maxTokens: 4096 });
+    /* messages 必须是 {role, content} 数组：之前直接传两个字符串，
+       DeepSeek 会返回 422（invalid type），表现为「云端永远失败、只剩本地推演」。 */
+    const r = await callModel([
+      { role: 'system', content: prompt.system },
+      { role: 'user', content: prompt.user }
+    ], { temperature: 0.92, maxTokens: 4096 });
 
     const parsed = CORE.parseJSON(r.text);
     if (!parsed || !Array.isArray(parsed.chapters)) {
