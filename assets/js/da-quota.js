@@ -1,0 +1,223 @@
+/* ══════════════════════════════════════════════════════════════════════
+   DIMENSION ANCHOR — 全站次数胶囊 & 补充次数
+   ----------------------------------------------------------------------
+   任何页面右上角都能看到剩余次数，点开即补充：
+   · 专属编码（登录后可用，付款时备注「编码 + 次数」）
+   · 收款码 / 微信号
+   · 占卜码兑换
+   · 同步到账（把云端已发放的领进本机）
+   页面没引次数组件时自己补一份，保证在哪儿都能用。
+   ══════════════════════════════════════════════════════════════════════ */
+(function () {
+  'use strict';
+
+  var built = false;
+
+  function loadScript(src) {
+    return new Promise(function (resolve) {
+      var s = document.createElement('script');
+      s.src = src; s.async = true; s.onload = resolve; s.onerror = resolve;
+      document.head.appendChild(s);
+    });
+  }
+
+  function ensureParts() {
+    var jobs = [];
+    if (!window.DA_ACCESS) jobs.push(loadScript('assets/js/da-access.js?v=20261129n'));
+    if (!window.DA_USERCODE) jobs.push(loadScript('assets/js/da-usercode.js?v=20261129n'));
+    return Promise.all(jobs);
+  }
+
+  function left() {
+    return window.DA_ACCESS && DA_ACCESS.status ? DA_ACCESS.status().left : 0;
+  }
+
+  function style() {
+    if (document.getElementById('daq-style')) return;
+    var s = document.createElement('style');
+    s.id = 'daq-style';
+    s.textContent = [
+      '.daq-pill{position:fixed;top:64px;right:12px;z-index:90;display:inline-flex;align-items:center;gap:5px;',
+      'padding:6px 11px;border-radius:999px;cursor:pointer;font-size:11px;letter-spacing:.06em;',
+      'color:#FFF6E2;border:1px solid rgba(215,197,164,.42);background:rgba(38,27,64,.82);',
+      'box-shadow:0 6px 18px -10px rgba(0,0,0,.8);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}',
+      '.daq-pill i{font-style:normal;color:#FFD98E}',
+      '.daq-pill span{opacity:.9}',
+      '.daq-pill.is-low i{color:#FFB4A8}',
+      '@media (max-width:900px),(hover:none){.daq-pill{backdrop-filter:none;-webkit-backdrop-filter:none;background:rgba(38,27,64,.9)}}',
+      '.daq{position:fixed;inset:0;z-index:210;display:grid;place-items:center;padding:18px;',
+      'background:rgba(10,6,22,.72);opacity:0;transition:opacity .26s ease}',
+      '.daq.is-on{opacity:1}',
+      '.daq__box{width:min(94vw,368px);max-height:88vh;overflow:auto;padding:22px 20px 18px;border-radius:16px;',
+      'background:linear-gradient(168deg,rgba(48,33,78,.99),rgba(24,17,42,.99));',
+      'border:1px solid rgba(215,197,164,.4);box-shadow:0 30px 70px -28px rgba(0,0,0,.85);color:#F7F0FF}',
+      '.daq__t{margin:0 0 4px;font-family:var(--serif,serif);font-size:18px;letter-spacing:.1em;color:#FFEFC9;text-align:center}',
+      '.daq__n{margin:0 0 14px;text-align:center;font-size:12px;color:rgba(240,232,255,.62)}',
+      '.daq__sec{margin:0 0 14px;padding:12px 13px;border-radius:11px;background:rgba(255,255,255,.05);',
+      'border:1px solid rgba(255,255,255,.08)}',
+      '.daq__k{margin:0 0 6px;font-size:10px;letter-spacing:.2em;color:rgba(240,220,180,.7)}',
+      '.daq__v{margin:0;font-size:13px;line-height:1.8;color:rgba(247,241,255,.9)}',
+      '.daq__code{font-size:16px;letter-spacing:.16em;color:#FFE3A8;word-break:break-all}',
+      '.daq__row{display:flex;gap:8px;margin-top:8px}',
+      '.daq__in{flex:1;min-width:0;padding:9px 11px;border-radius:9px;font-size:13px;color:#FFF6E2;',
+      'background:rgba(0,0,0,.28);border:1px solid rgba(215,197,164,.34)}',
+      '.daq__btn{padding:9px 14px;border-radius:9px;cursor:pointer;font-size:12px;letter-spacing:.08em;',
+      'color:#FFF8E8;border:1px solid rgba(215,197,164,.46);background:rgba(126,94,200,.72);white-space:nowrap}',
+      '.daq__btn:disabled{opacity:.5}',
+      '.daq__qr{display:block;width:100%;max-width:190px;margin:8px auto 0;border-radius:10px}',
+      '.daq__msg{margin:8px 0 0;font-size:12px;color:#FFD98E;min-height:16px}',
+      '.daq__msg.is-err{color:#FFB4A8}',
+      '.daq__close{width:100%;margin-top:6px;padding:10px 0;border-radius:999px;cursor:pointer;font-size:13px;',
+      'letter-spacing:.14em;color:#F3ECFF;background:transparent;border:1px solid rgba(215,197,164,.3)}'
+    ].join('');
+    document.head.appendChild(s);
+  }
+
+  function paint() {
+    var el = document.getElementById('daqPill');
+    if (!el) return;
+    var n = left();
+    el.innerHTML = '<i>✦</i><span>剩余 ' + n + ' 次</span>';
+    el.classList.toggle('is-low', n <= 0);
+  }
+
+  function open() {
+    style();
+    var old = document.getElementById('daqModal');
+    if (old) old.remove();
+    var n = left();
+    var el = document.createElement('div');
+    el.className = 'daq';
+    el.id = 'daqModal';
+    el.innerHTML =
+      '<div class="daq__box" role="dialog" aria-modal="true" aria-label="剩余次数与补充">' +
+        '<h2 class="daq__t">剩余 ' + n + ' 次</h2>' +
+        '<p class="daq__n">传讯每 2 条消耗 1 次 · 抽牌解读每次 1 次</p>' +
+
+        '<div class="daq__sec">' +
+          '<p class="daq__k">你的专属编码</p>' +
+          '<p class="daq__v daq__code" id="daqCode">读取中…</p>' +
+          '<p class="daq__v" id="daqCodeHint" style="font-size:11px;opacity:.6;margin-top:4px">付款时在备注里写「编码 + 次数」</p>' +
+        '</div>' +
+
+        '<div class="daq__sec">' +
+          '<p class="daq__k">获取次数</p>' +
+          '<p class="daq__v" id="daqPay">正在读取收款方式…</p>' +
+          '<img class="daq__qr" id="daqQr" alt="收款码" hidden>' +
+        '</div>' +
+
+        '<div class="daq__sec">' +
+          '<p class="daq__k">已有占卜码</p>' +
+          '<div class="daq__row">' +
+            '<input class="daq__in" id="daqInput" placeholder="输入占卜码" autocomplete="off">' +
+            '<button class="daq__btn" id="daqRedeem" type="button">兑换</button>' +
+          '</div>' +
+          '<p class="daq__msg" id="daqMsg"></p>' +
+        '</div>' +
+
+        '<button class="daq__btn" id="daqSync" type="button" style="width:100%;margin-bottom:8px">同步已发放的次数</button>' +
+        '<button class="daq__close" id="daqClose" type="button">关闭</button>' +
+      '</div>';
+    document.body.appendChild(el);
+    requestAnimationFrame(function () { el.classList.add('is-on'); });
+
+    function close() {
+      el.classList.remove('is-on');
+      setTimeout(function () { el.remove(); }, 260);
+    }
+    el.addEventListener('click', function (e) { if (e.target === el) close(); });
+    el.querySelector('#daqClose').addEventListener('click', close);
+
+    /* 编码 */
+    var codeEl = el.querySelector('#daqCode');
+    var hintEl = el.querySelector('#daqCodeHint');
+    ensureParts().then(function () {
+      if (!window.DA_USERCODE) { codeEl.textContent = '组件未加载'; return; }
+      if (!DA_USERCODE.signedIn()) {
+        codeEl.textContent = '点亮通行证后生成';
+        hintEl.textContent = '登录后每人一个专属编码，付款备注它即可到账';
+        return;
+      }
+      Promise.resolve(DA_USERCODE.ensureCode ? DA_USERCODE.ensureCode() : DA_USERCODE.myCode())
+        .then(function (c) {
+          codeEl.textContent = c ? DA_USERCODE.pretty(c) : '暂时取不到，稍后再试';
+        }).catch(function () { codeEl.textContent = '暂时取不到，稍后再试'; });
+
+      /* 收款方式 */
+      var payEl = el.querySelector('#daqPay');
+      var qrEl = el.querySelector('#daqQr');
+      DA_USERCODE.payConfig().then(function (p) {
+        payEl.innerHTML = '微信：<b>' + (p.wechat || '—') + '</b><br>扫码或加微信，备注编码与次数';
+        if (p.qr) { qrEl.src = p.qr; qrEl.hidden = false; }
+      }).catch(function () { payEl.textContent = '暂时取不到收款方式，请稍后再试'; });
+    });
+
+    /* 兑换 */
+    var btn = el.querySelector('#daqRedeem');
+    var msg = el.querySelector('#daqMsg');
+    btn.addEventListener('click', function () {
+      var v = el.querySelector('#daqInput').value.trim();
+      if (!v) { msg.className = 'daq__msg is-err'; msg.textContent = '先输入占卜码'; return; }
+      btn.disabled = true;
+      msg.className = 'daq__msg';
+      msg.textContent = '正在验证…';
+      var r = window.DA_ACCESS ? DA_ACCESS.redeem(v) : { ok: false, reason: 'NO_ACCESS' };
+      if (r && r.ok) {
+        msg.textContent = '兑换成功，加了 ' + r.uses + ' 次，现在剩 ' + r.left + ' 次';
+        el.querySelector('#daqInput').value = '';
+        paint();
+        el.querySelector('.daq__t').textContent = '剩余 ' + left() + ' 次';
+      } else {
+        msg.className = 'daq__msg is-err';
+        msg.textContent = (window.DA_ACCESS && DA_ACCESS.message) ? DA_ACCESS.message(r || {}) : '占卜码无效';
+      }
+      btn.disabled = false;
+    });
+
+    /* 同步到账 */
+    var sync = el.querySelector('#daqSync');
+    sync.addEventListener('click', function () {
+      if (!window.DA_USERCODE) return;
+      sync.disabled = true;
+      msg.className = 'daq__msg';
+      msg.textContent = '正在同步…';
+      DA_USERCODE.claimAll().then(function (r) {
+        sync.disabled = false;
+        if (r && r.added > 0) {
+          msg.textContent = '到账 ' + r.added + ' 次，现在剩 ' + left() + ' 次';
+          paint();
+          el.querySelector('.daq__t').textContent = '剩余 ' + left() + ' 次';
+        } else if (r && r.reason === 'SIGN_IN_REQUIRED') {
+          msg.className = 'daq__msg is-err';
+          msg.textContent = '先点亮通行证，才能同步到账';
+        } else {
+          msg.textContent = '没有待领取的次数';
+        }
+      }).catch(function () {
+        sync.disabled = false;
+        msg.className = 'daq__msg is-err';
+        msg.textContent = '同步失败，稍后再试';
+      });
+    });
+  }
+
+  function build() {
+    if (built || !document.body) return;
+    built = true;
+    style();
+    var pill = document.createElement('button');
+    pill.type = 'button';
+    pill.id = 'daqPill';
+    pill.className = 'daq-pill';
+    pill.setAttribute('aria-label', '剩余次数与补充');
+    document.body.appendChild(pill);
+    pill.addEventListener('click', open);
+    ensureParts().then(paint);
+    paint();
+    /* 兑换/领取之后刷新一次，避免长期停在旧数字 */
+    setInterval(paint, 4000);
+  }
+
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', build);
+  else build();
+})();
