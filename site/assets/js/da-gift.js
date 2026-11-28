@@ -49,14 +49,14 @@
     el.className = 'giftpop';
     el.innerHTML =
       '<div class="giftpop__box" role="dialog" aria-modal="true" aria-label="公告">' +
-        '<p class="giftpop__k">SIGNAL NOTICE</p>' +
-        '<h2 class="giftpop__t">解读通道正在抢修</h2>' +
+        '<p class="giftpop__k">SIGNAL RESTORED</p>' +
+        '<h2 class="giftpop__t">解读通道已恢复</h2>' +
         '<p class="giftpop__d">' +
-          '现在来的人太多了，解读一时挤不进来，我们正在紧急修复。<br><br>' +
+          '刚才来的人太多，解读排队排了一阵，现在已经修好了。<br><br>' +
           (n > 0
             ? '你的 <b>' + n + ' 次</b>已经放进次数里了，修好之后随时可以用。<br>'
-            : '你的 2 次已经在次数里了，修好之后随时可以用。<br>') +
-          '谢谢你愿意等。' +
+            : '你的 2 次已经在次数里了，随时可以用。<br>') +
+          '去试一次吧。' +
         '</p>' +
         '<button class="giftpop__btn" type="button">我知道了</button>' +
       '</div>';
