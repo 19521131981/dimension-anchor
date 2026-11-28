@@ -93,6 +93,12 @@
   /* 情绪疏导：新数据写 heal，历史存档里可能是 heal-disabled，两者都认 */
   function isHealMode(m) { return m === 'heal' || m === 'heal-disabled'; }
 
+  /* 窄屏 / 触屏设备：牌面装饰按轻量方案渲染 */
+  function isLightDevice() {
+    try { return window.matchMedia('(max-width: 900px), (hover: none)').matches; }
+    catch (e) { return window.innerWidth <= 900; }
+  }
+
   function go(step) {
     S.page();
     window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -1224,7 +1230,11 @@
       var n = state.fanDeck.length;
       if (!n) { $('#fanHint').textContent = '牌已抽完'; return; }
 
-      var boxW = fan.clientWidth || 320;
+      if (!fan._boxW) {
+        fan._boxW = fan.clientWidth || 320;
+        window.addEventListener('resize', function () { fan._boxW = 0; }, { passive: true });
+      }
+      var boxW = fan._boxW;
       var isNarrow = boxW < 700;
       // 步距保持在一个「看得见牌背」的范围内：牌多时可横向滚动，而不是压成一条带子
       var ideal = (boxW - FAN_W - 40) / Math.max(1, n - 1);
@@ -1265,7 +1275,9 @@
             b.style.backgroundSize = '100% 100%';
             b.dataset.suit = card.s || 'major';
           }
-          if (window.DA_CARD) DA_CARD.decorate(b, { dense: true });
+          /* 牌堆是七十几张重叠的牌背，金环基本看不见；
+             移动端直接跳过注入，省下每张二十多个 SVG 节点。 */
+          if (window.DA_CARD && !isLightDevice()) DA_CARD.decorate(b, { dense: true });
           track.appendChild(b);
         }
         b.setAttribute('aria-label', '抽第 ' + (i + 1) + ' 张牌');
@@ -1273,7 +1285,7 @@
         var t = half ? x / half : 0;
         var y = Math.pow(Math.abs(t), 2.1) * (n > 40 ? 34 : 26);
         var a = t * (n > 40 ? 28 : 24);
-        b.style.transform = 'translate(' + x + 'px,' + y + 'px) rotate(' + a + 'deg)';
+        b.style.transform = 'translate3d(' + x + 'px,' + y + 'px,0) rotate(' + a + 'deg)';
         b.style.zIndex = String(10 + i);
       });
 

@@ -305,3 +305,18 @@ html[data-motion="reduced"] .dcard--flip.is-flipped .dcard__inner{ transform: ro
   pointer-events: none;
   user-select: none;
 }
+
+/* ── 性能补丁：.dcx--dense 之前只调了视觉，动画仍在跑 ──────────
+   牌堆里 78 张牌各带 3 条流光轨，等于 200 多个 10 秒循环的 SVG 动画，
+   手机上会一直占着 CPU。这里和 .dcard--dense 一样，只在交互时播放。 */
+.dcx--dense .dc-flow,
+.dcx--dense .dc-gem,
+.dcx--dense .dcard__aura { animation-play-state: paused; }
+.dcx--dense:hover .dc-flow,
+.dcx--dense:focus-visible .dc-flow,
+.dcx--dense:hover .dc-gem,
+.dcx--dense:focus-visible .dc-gem { animation-play-state: running; }
+
+@media (max-width: 900px), (hover: none) {
+  .dcx--dense .dc-flow { display: none; }
+}

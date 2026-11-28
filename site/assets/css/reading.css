@@ -1893,3 +1893,11 @@ body[data-mode="relay"] .rd-top__back span { letter-spacing: .18em; }
     filter: brightness(.46) saturate(1.04);
   }
 }
+
+/* 粒子层的 screen 混合要读取下层像素再合成，移动端开销不小；
+   改成普通叠加 + 降透明度，观感接近，合成成本低很多。 */
+@media (max-width: 900px), (hover: none) {
+  .amb-dust { mix-blend-mode: normal; opacity: .5; }
+  /* 每次抽牌 78 张牌会同时跑 transform 过渡，缩短时长减少掉帧 */
+  .fan__card { transition: transform .18s linear, opacity .2s linear; }
+}
