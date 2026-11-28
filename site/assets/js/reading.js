@@ -1107,7 +1107,7 @@
       '<div class="boardwrap" id="boardWrap" hidden><div class="board" id="board"></div></div>',
       '<div class="fanwrap" id="fanWrap">',
       '<div class="fan" id="fan"><div class="fan__track" id="fanTrack"></div></div>',
-      '<p class="fan__hint" id="fanHint">点击牌背抽牌</p>',
+      '<p class="fan__hint" id="fanHint">左右滑动看牌 · 点一张抽走</p>',
       '</div>',
       '</div>',
 
@@ -1284,20 +1284,45 @@
     }
 
     function bindFan() {
+      /* 左右拖动查看牌堆：手机上 touch-action 只放开了纵向，
+         横向手势必须由这里接管，否则牌堆划不动。 */
+      var downCard = null;
+      var moved = false;
+
       track.addEventListener('pointerdown', function (e) {
         var c = e.target.closest('.fan__card');
         if (!c) return;
+        downCard = c;
+        moved = false;
         downX = e.clientX; downY = e.clientY; downT = Date.now();
         dragScroll = fan.scrollLeft;
+        dragging = true;
+        try { track.setPointerCapture(e.pointerId); } catch (err) {}
       });
 
-      track.addEventListener('pointerup', function (e) {
-        var c = e.target.closest('.fan__card');
-        if (!c) return;
-        var moved = Math.abs(e.clientX - downX) + Math.abs(e.clientY - downY);
-        if (moved > 10) return;
+      track.addEventListener('pointermove', function (e) {
+        if (!dragging) return;
+        var dx = e.clientX - downX;
+        var dy = e.clientY - downY;
+        if (!moved && Math.abs(dx) > 6 && Math.abs(dx) > Math.abs(dy)) moved = true;
+        if (!moved) return;
+        fan.scrollLeft = dragScroll - dx;
+        if (e.cancelable) e.preventDefault();
+      });
+
+      function endDrag(e) {
+        if (!dragging) return;
+        dragging = false;
+        var c = downCard;
+        downCard = null;
+        if (!c || moved) { moved = false; return; }
+        moved = false;
         if (Date.now() - downT > 700) return;
         takeCard(c.dataset.i, c);
+      }
+      track.addEventListener('pointerup', endDrag);
+      track.addEventListener('pointercancel', function () {
+        dragging = false; moved = false; downCard = null;
       });
 
       track.addEventListener('keydown', function (e) {

@@ -1133,29 +1133,27 @@ body.rd[data-step="flip"] .rd__main { padding: 0; min-height: 0; }
 /* ── 提示胶囊 ─────────────────────────────────────────────── */
 .shint {
   position: absolute;
-  /* 置顶安全区：绝不遮挡中央牌面（20261128 修复——原 top 会压住翻牌正面） */
-  top: calc(env(safe-area-inset-top, 0px) + 10px);
+  top: clamp(112px, 15.2svh, 146px);
   left: 50%;
   transform: translateX(-50%);
   z-index: 8;
   display: inline-flex;
   align-items: center;
-  gap: 10px;
-  flex-wrap: nowrap;
-  white-space: nowrap;
-  padding: 6px 16px;
+  gap: 14px;
+  flex-wrap: wrap;
+  justify-content: center;
+  padding: 8px 22px;
   border-radius: 999px;
-  font-size: 11px;
-  letter-spacing: .08em;
-  color: rgba(252, 247, 238, .92);
-  background: linear-gradient(180deg, rgba(110, 86, 156, .42), rgba(74, 54, 116, .5));
-  border: 1px solid rgba(255, 246, 226, .3);
-  box-shadow: 0 8px 22px -16px rgba(30, 18, 50, .8);
-  backdrop-filter: blur(10px);
-  -webkit-backdrop-filter: blur(10px);
-  max-width: calc(100vw - 24px);
-  overflow: hidden;
-  text-overflow: ellipsis;
+  font-size: 12px;
+  letter-spacing: .1em;
+  color: #FCF7EE;
+  background: linear-gradient(180deg, rgba(110, 86, 156, .48), rgba(74, 54, 116, .56));
+  border: 1px solid rgba(255, 246, 226, .42);
+  box-shadow: 0 14px 34px -22px rgba(30, 18, 50, .95);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  max-width: calc(100vw - 40px);
+  text-align: center;
 }
 .shint strong { color: #FFF6E2; font-weight: 600; }
 .shint .statusbar__pill {
@@ -1547,7 +1545,7 @@ body.rd[data-step="flip"] .rd__main { padding: 0; min-height: 0; }
   .sstep::before, .sstep::after { top: 12px; width: calc(50% - 15px); }
   .sstep__l { font-size: 8.5px; letter-spacing: 0; }
 
-  .shint { top: calc(env(safe-area-inset-top, 0px) + 8px); font-size: 10.5px; padding: 5px 13px; gap: 7px; }
+  .shint { top: 170px; font-size: 11px; padding: 7px 14px; gap: 8px; }
 
   .swrap { top: 208px; bottom: 176px; }
   .fanwrap { width: 100vw; }
@@ -1848,3 +1846,50 @@ body.rd[data-step="board"] .reveal-list span.is-rev {
 body[data-mode="relay"] .steps li:nth-child(1),
 body[data-mode="relay"] .steps li:nth-child(2) { display: none; }
 body[data-mode="relay"] .rd-top__back span { letter-spacing: .18em; }
+
+/* ══════════════════════════════════════════════════════════════
+   性能与牌堆手势
+   1. 移动端关闭 backdrop-filter：几十处实时模糊会持续占用 GPU，
+      表现就是滑动发涩、抽牌掉帧。底色本身就是半透明紫，关掉后不影响阅读。
+   2. 牌堆：.fan 只放开了纵向手势，横向必须交给 JS（已加拖拽滚动）。
+   3. 78 张牌都有 will-change: transform 会强行建 78 个合成层，
+      低端机会直接卡死，这里去掉，只在交互时按需提层。
+   ══════════════════════════════════════════════════════════════ */
+@media (max-width: 900px), (hover: none) {
+  body.rd *,
+  body.rd *::before,
+  body.rd *::after {
+    -webkit-backdrop-filter: none !important;
+    backdrop-filter: none !important;
+  }
+}
+
+.fan {
+  overscroll-behavior-x: contain;
+}
+.fan.is-scroll {
+  scroll-behavior: auto;
+  cursor: grab;
+}
+.fan.is-scroll:active { cursor: grabbing; }
+.fan__card {
+  will-change: auto;
+  box-shadow: 0 8px 18px -12px rgba(38, 26, 62, .72),
+              0 1px 0 rgba(255, 246, 226, .14) inset;
+}
+.fan__card:hover,
+.fan__card:focus-visible {
+  will-change: transform;
+}
+
+/* 移动端不对全屏视频做实时模糊：每帧重新采样，是抽牌页卡顿的主因之一。
+   改用压暗 + 降饱和，视觉上依然是虚化的背景，但不再逐帧计算。 */
+@media (max-width: 900px), (hover: none) {
+  body.rd[data-step="spread"] .rd__ambient,
+  body.rd[data-step="shuffle"] .rd__ambient,
+  body.rd[data-step="draw"] .rd__ambient,
+  body.rd[data-step="flip"] .rd__ambient,
+  body.rd[data-step="board"] .rd__ambient {
+    filter: brightness(.46) saturate(1.04);
+  }
+}
