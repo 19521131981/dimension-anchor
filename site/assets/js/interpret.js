@@ -805,7 +805,10 @@
      牌面数据块由 da-interpret-ai 的 applyChapters 严格保护，模型碰不到。 */
   function deepenAI() {
     if (!window.DA_INTERPRET_AI) { toast('深化组件未能加载，请刷新页面。'); return; }
-    if (!window.DA_ACCESS || !window.DA_ACCESS.canUse()) {
+    /* 每份解读的第一次深读包含在抽牌的那一次里，不另外扣。
+       同一份再深读一次才计费——这样新用户的 2 次免费够走完两轮完整体验。 */
+    var deepPaid = !!(state.record && state.record.deepened);
+    if (deepPaid && (!window.DA_ACCESS || !window.DA_ACCESS.canUse())) {
       toast('深度次数已用完，输入占卜码后继续。'); openGate(); return;
     }
     if (!window.DA_INTERPRET_AI.signedIn()) {
@@ -825,13 +828,14 @@
       persona: r.persona || null
     };
     window.DA_INTERPRET_AI.enhance(ctx).then(function (newChapters) {
-      if (window.DA_ACCESS) { window.DA_ACCESS.consume(); window.DA_ACCESS.settle(); refreshPremium(); }
+      if (deepPaid && window.DA_ACCESS) { window.DA_ACCESS.consume(); window.DA_ACCESS.settle(); }
+      refreshPremium();
       state.result.chapters = newChapters;
       state.source = 'ai';
       state.model = '云端深化';
       if (state.record) {
         state.record = ST.readings.patch(state.record.id, {
-          chapters: clone(newChapters), source: 'ai', model: '云端深化'
+          chapters: clone(newChapters), source: 'ai', model: '云端深化', deepened: true
         }) || state.record;
       }
       try { persistSession(); } catch (e) {}

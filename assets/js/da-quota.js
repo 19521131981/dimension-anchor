@@ -212,7 +212,14 @@
     pill.setAttribute('aria-label', '剩余次数与补充');
     document.body.appendChild(pill);
     pill.addEventListener('click', open);
-    ensureParts().then(paint);
+    ensureParts().then(function () {
+      paint();
+      /* 已登录：先把云端余额拉下来对账（首次会把本机余额迁上去） */
+      if (window.DA_AUTH && typeof DA_AUTH.uid === 'function' && DA_AUTH.uid() &&
+          window.DA_ACCESS && typeof DA_ACCESS.syncCloud === 'function') {
+        DA_ACCESS.syncCloud().then(paint);
+      }
+    });
     paint();
     /* 兑换/领取之后刷新一次，避免长期停在旧数字 */
     setInterval(paint, 4000);

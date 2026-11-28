@@ -81,6 +81,7 @@ window.DA_ACCESS = (function () {
     else return { ok: false, reason: 'NO_QUOTA' };
     s.pending = kind;
     save(s);
+    pushTake(1);
     return { ok: true, left: s.freeLeft + s.paidLeft, kind: kind };
   }
 
@@ -116,7 +117,57 @@ window.DA_ACCESS = (function () {
     s.paidLeft += n;
     if (id) s.grants.push(id);
     save(s);
+    pushGive(0, n);
     return { ok: true, uses: n, left: s.freeLeft + s.paidLeft };
+  }
+
+  /* ══ 云端余额（登录用户）══════════════════════════════════════════
+     次数不再只存在本机：登录后以云端 da_quota 为权威，
+     本机保留一份镜像做即时响应，页面加载时对账覆盖。
+     未登录用户没有身份，仍只走本机。 */
+  function cloud() {
+    if (!window.DA_USERCODE || typeof window.DA_USERCODE.client !== 'function') return null;
+    try { return window.DA_USERCODE.client(); } catch (e) { return null; }
+  }
+  function cloudRpc(name, args) {
+    var c = cloud();
+    if (!c) return Promise.reject(new Error('NO_CLOUD'));
+    return c.database.rpc(name, args || {});
+  }
+  var MIGRATED = 'DA_QUOTA_MIGRATED';
+  function syncCloud() {
+    return cloudRpc('da_q_get').then(function (d) {
+      if (!d || !d.ok) return null;
+      var s = load();
+      var done = false;
+      try { done = localStorage.getItem(MIGRATED) === '1'; } catch (e) {}
+      /* 第一次上云：把这台设备已有的余额写进去，而不是被云端的初始值覆盖，
+         否则用过次数的老用户会被重置回 2 次。之后一律以云端为准。 */
+      if (!done) {
+        try { localStorage.setItem(MIGRATED, '1'); } catch (e) {}
+        return cloudRpc('da_q_set', { p_free: s.freeLeft, p_paid: s.paidLeft })
+          .then(function (r) {
+            if (r && r.ok) {
+              s.freeLeft = r.free_left; s.paidLeft = r.paid_left; save(s);
+            }
+            return r;
+          }).catch(function () { return d; });
+      }
+      s.freeLeft = Math.max(0, Number(d.free_left) || 0);
+      s.paidLeft = Math.max(0, Number(d.paid_left) || 0);
+      save(s);
+      return d;
+    }).catch(function () { return null; });
+  }
+  function pushTake(n) {
+    return cloudRpc('da_q_take', { p_n: Math.max(1, Number(n) || 1) }).then(function (d) {
+      if (d && d.ok === false && d.reason === 'NO_QUOTA') return syncCloud();
+      return d;
+    }).catch(function () { return null; });
+  }
+  function pushGive(free, paid) {
+    return cloudRpc('da_q_give', { p_free: Math.max(0, Number(free) || 0), p_paid: Math.max(0, Number(paid) || 0) })
+      .catch(function () { return null; });
   }
 
   /* 只读检查：还有没有次数 */
@@ -137,6 +188,7 @@ window.DA_ACCESS = (function () {
     s.paidLeft -= takePaid;
     s.batch = { free: takeFree, paid: takePaid };
     save(s);
+    pushTake(n);
     return { ok: true, left: s.freeLeft + s.paidLeft, free: takeFree, paid: takePaid };
   }
   function refundBatch() {
@@ -175,6 +227,7 @@ window.DA_ACCESS = (function () {
     status: status, canUse: canUse, canUseN: canUseN, redeem: redeem, grant: grant,
     consume: consume, refund: refund, settle: settle,
     consumeBatch: consumeBatch, refundBatch: refundBatch, settleBatch: settleBatch,
-    message: message, reset: reset, FREE_TIMES: FREE_TIMES
+    message: message, reset: reset, FREE_TIMES: FREE_TIMES,
+    syncCloud: syncCloud, pushGive: pushGive, pushTake: pushTake
   };
 })();
