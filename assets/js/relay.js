@@ -57,10 +57,22 @@ window.DA_RELAY = (function () {
     var left = quotaLeft();
     var q = $('#rlQuota');
     if (q) q.textContent = '✦ 剩余次数 ' + left + ' 次';
-    var n = $('#chatQuotaNum');
-    if (n) n.textContent = left;
     var g = $('#rlGateLeft');
     if (g) g.textContent = left;
+    /* 免费期把「还剩几条免费」直接写出来，不然用户会奇怪为什么发了消息数字没动 */
+    var bar = $('#chatQuotaBar');
+    var seq = sentCount();
+    if (bar) {
+      if (seq < 4) {
+        bar.innerHTML = '✦ 剩余次数 <b id="chatQuotaNum">' + left + '</b> 次 · 还有 <b>' +
+          (4 - seq) + '</b> 条免费';
+      } else {
+        bar.innerHTML = '✦ 剩余次数 <b id="chatQuotaNum">' + left + '</b> 次 · 每 2 条 1 次';
+      }
+    } else {
+      var n = $('#chatQuotaNum');
+      if (n) n.textContent = left;
+    }
   }
 
   /* ════════════ 剩余次数 / 兑换 ════════════ */
@@ -715,10 +727,12 @@ window.DA_RELAY = (function () {
     text = String(text || '').trim();
     if (!text || state.busy || !state.thread) return;
 
-    /* 计费：每 2 条消息共享 1 次，在新一组开始时（第 1 条）先预扣，
-       这样次数归零能立刻拦住，不会白送第 1 条。第 2 条不再扣。 */
+    /* 计费：前 4 条完全免费，不计入次数；从第 5 条起每 2 条扣 1 次
+       （第 5、7、9… 条预扣，第 6、8… 条免费），次数归零立刻拦住。 */
     var A = window.DA_ACCESS;
-    var willCharge = (sentCount() % 2 === 0);
+    var FREE_MSGS = 4;
+    var seq = sentCount();
+    var willCharge = (seq >= FREE_MSGS) && ((seq - FREE_MSGS) % 2 === 0);
     if (willCharge) {
       if (!A || !A.canUse()) { toast('剩余次数已用完，输入占卜码后可继续传讯。'); openGate(); return; }
       var c = A.consume();
