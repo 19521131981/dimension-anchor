@@ -29,8 +29,9 @@ module.exports = async function (req, res) {
   if (req.method === 'OPTIONS') { res.status(204).end(); return; }
   if (req.method !== 'POST') { res.status(405).json({ ok: false, error: 'Method Not Allowed' }); return; }
 
-  const KEY = process.env.DEEPSEEK_API_KEY;
-  if (!KEY) {
+  /* 通道：自有密钥优先，其次用 Vercel AI Gateway 的项目 OIDC（自动注入） */
+  const CH = CORE.channel();
+  if (!CH) {
     res.status(200).json({ ok: false, error: 'AI 通道未配置（缺少服务端密钥）' });
     return;
   }
@@ -44,8 +45,10 @@ module.exports = async function (req, res) {
   }
 
   const callModel = CORE.callModelWith({
-    key: KEY,
-    model: process.env.DEEPSEEK_MODEL || CORE.DEFAULT_MODEL
+    key: CH.key,
+    model: CH.model,
+    host: CH.host,
+    path: CH.path
   });
 
   try {

@@ -20,10 +20,11 @@ module.exports = async function (req, res) {
   res.setHeader('Access-Control-Max-Age', '86400');
   if (req.method === 'OPTIONS') { res.status(204).end(); return; }
 
-  const hasKey = !!process.env.DEEPSEEK_API_KEY;
+  const CH = CORE.channel();
   res.status(200).json({
-    ok: hasKey,
-    model: hasKey ? (process.env.DEEPSEEK_MODEL || CORE.DEFAULT_MODEL) : '',
-    error: hasKey ? '' : 'not-configured'
+    ok: !!CH,
+    model: CH ? CH.model : '',
+    via: CH ? CH.via : '',
+    error: CH ? '' : 'not-configured'
   });
 };
