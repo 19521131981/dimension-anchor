@@ -1,0 +1,4847 @@
+/* DIMENSION ANCHOR — 大厅样式合并包
+   由 tools/build-hall-css.py 按原 link 顺序拼接，避免首屏发 9 个样式请求。
+   源文件仍保留，供其他页面单独引用。 */
+
+/* ===== hall.css ===== */
+/* ══════════════════════════════════════════════════════════════
+   DIMENSION ANCHOR — STARTRACK HALL
+   视觉层：原创设计图（不裁切、不重绘）
+   交互层：真实 DOM，按原图坐标对齐
+   ══════════════════════════════════════════════════════════════ */
+
+:root {
+  --art-ratio: 1.7768331;        /* 1672 × 941 */
+
+  --gold-0: #FFF6E2;
+  --gold-1: #F0DDB8;
+  --gold-2: #D9BE8E;
+  --gold-3: #B9975F;
+
+  --pearl:  #FFFDF7;
+  --pearl-2:#EADFF0;
+  --mist:   rgba(238, 228, 246, .72);
+  --mist-2: rgba(238, 228, 246, .46);
+  --mist-3: rgba(232, 220, 240, .24);
+
+  --ink:    #191232;
+  --ink-2:  #241B40;
+
+  --serif: "Cormorant Garamond", "Didot", "Playfair Display", Georgia,
+           "Times New Roman", "Songti SC", "STSong", "Noto Serif SC", serif;
+  --sans:  -apple-system, BlinkMacSystemFont, "Helvetica Neue", "PingFang SC",
+           "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+
+  --ease: cubic-bezier(.18, .82, .24, 1);
+}
+
+*, *::before, *::after { box-sizing: border-box; }
+
+html { -webkit-text-size-adjust: 100%; scroll-behavior: smooth; }
+
+body {
+  margin: 0;
+  background: #14102A;
+  color: var(--pearl);
+  font-family: var(--sans);
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+  overflow-x: hidden;
+}
+
+a { color: inherit; text-decoration: none; }
+h1, h2, p { margin: 0; }
+button { font: inherit; color: inherit; background: none; border: 0; cursor: pointer; }
+:focus-visible { outline: 1px solid var(--gold-1); outline-offset: 3px; }
+
+/* ══ 舞台 ══════════════════════════════════════════════════════ */
+.hall {
+  position: relative;
+  min-height: 100svh;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  background: #14102A;
+}
+
+/* 背景延展：屏幕比例与原图不一致时，用虚化的同一张图铺满四周 */
+.hall__ambient {
+  position: fixed;
+  inset: -10%;
+  background: url("../media/starrtrack-hall.webp?v=20261128a") center / cover no-repeat;
+  filter: blur(46px) saturate(1.15) brightness(.5);
+  transform: scale(1.08);
+  z-index: 0;
+}
+
+.hall__vignette {
+  position: fixed;
+  inset: 0;
+  z-index: 2;
+  pointer-events: none;
+  background:
+    radial-gradient(120% 96% at 50% 46%, transparent 58%, rgba(12, 8, 26, .38) 100%);
+}
+
+/* 画板：严格保持原图比例，永不拉伸 */
+.plate {
+  position: relative;
+  width: min(100vw, calc(100svh * 1.7768331));
+  aspect-ratio: 1672 / 941;
+  z-index: 1;
+  container-type: size;
+
+  /* 1% 画板宽度 / 1% 画板高度，用于把设计稿坐标换算成可缩放单位 */
+  --u:  1cqw;
+  --uh: 0.5628cqw;
+}
+
+.plate__art {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  user-select: none;
+  -webkit-user-drag: none;
+}
+
+/* 极轻的整体校色：让叠加的真实文字与画面同调 */
+.plate__grade {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background:
+    radial-gradient(46% 30% at 50% 26%, rgba(255, 248, 236, .06), transparent 72%),
+    linear-gradient(180deg, rgba(20, 14, 40, .12) 0%, transparent 16%, transparent 78%, rgba(16, 11, 32, .18) 100%);
+}
+
+.ui { position: absolute; inset: 0; font-size: 1cqw; }
+
+/* ══ A · 品牌 ══════════════════════════════════════════════════ */
+.bar {
+  position: absolute;
+  top: 0; left: 0; right: 0;
+  padding: calc(var(--uh) * 2.55) 3.4% 0 3.25%;
+  display: flex;
+  align-items: flex-start;
+  justify-content: flex-end;
+  pointer-events: none;
+  z-index: 6;
+}
+
+.logo {
+  position: absolute;
+  left: 3.29%;
+  top: calc(var(--uh) * 2.34);
+  width: 14.65cqw;
+  height: 3.77cqw;
+  display: flex;
+  align-items: center;
+  pointer-events: auto;
+  transition: opacity .4s var(--ease);
+}
+.logo:hover { opacity: .9; }
+
+/* 只盖住原图里烘焙的字标（月牙标记保留为画面的一部分）：取样天空色的柔和光晕，无模糊滤镜 */
+.logo__veil {
+  position: absolute;
+  left: 4.42cqw;
+  right: .35cqw;
+  top: -.68cqw;
+  bottom: -.95cqw;
+  border-radius: .9cqw;
+  background: radial-gradient(ellipse 115% 135% at 50% 50%,
+    rgba(107, 90, 129, .97) 40%,
+    rgba(104, 88, 127, .82) 58%,
+    rgba(107, 90, 129, 0) 76%);
+}
+
+.logo__mark {
+  position: relative;
+  z-index: 1;
+  width: 3.77cqw;
+  height: 3.77cqw;
+  color: var(--gold-1);
+  filter: drop-shadow(0 0 .8cqw rgba(255, 238, 208, .45));
+  flex: none;
+  display: none;              /* 桌面端的月牙来自原图，避免叠画 */
+}
+
+.logo__word {
+  position: relative;
+  z-index: 1;
+  margin-left: 4.42cqw;
+  margin-top: .58cqw;
+  font-family: var(--serif);
+  font-size: 1.11cqw;
+  line-height: .93;
+  letter-spacing: .075em;
+  color: rgba(255, 251, 244, .95);
+  text-shadow: 0 .1cqw .7cqw rgba(20, 14, 40, .5);
+}
+.logo__word::after { content: ""; display: block; height: 0; }
+
+
+/* ══ B · 导航 ══════════════════════════════════════════════════ */
+.nav {
+  position: absolute;
+  left: 38.76%;
+  width: 22.07%;
+  top: calc(var(--uh) * 2.74);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  pointer-events: auto;
+  z-index: 7;
+}
+
+.nav__veil {
+  position: absolute;
+  inset: -.9cqw -1.1cqw -.75cqw;
+  border-radius: 1.6cqw;
+  background: radial-gradient(ellipse 52% 150% at 50% 50%,
+    rgba(97, 93, 148, .95) 38%,
+    rgba(97, 93, 148, .78) 58%,
+    rgba(97, 93, 148, 0) 78%);
+}
+
+.nav a {
+  position: relative;
+  z-index: 1;
+  font-size: .96cqw;
+  letter-spacing: .02em;
+  padding: .52cqw 1.14cqw;
+  border-radius: 999px;
+  /* 水晶长签：星轨玻璃生图材质 + 金边，与全站按钮同一语言 */
+  background: url("../media/nav-gem.webp?v=20261128a") center / cover no-repeat;
+  border: 1px solid rgba(228, 208, 255, .34);
+  box-shadow:
+    0 .25cqw 1.6cqw rgba(20, 12, 44, .45),
+    inset 0 1px 0 rgba(255, 246, 230, .18);
+  color: #FFF4E4;
+  text-shadow: 0 1px .7cqw rgba(28, 13, 62, .65);
+  transition: color .4s var(--ease), border-color .4s var(--ease),
+              box-shadow .4s var(--ease), filter .4s var(--ease);
+}
+.nav a::after { content: none; }
+.nav a:hover {
+  color: #FFF9EA;
+  border-color: rgba(255, 232, 190, .62);
+  filter: brightness(1.18);
+}
+.nav a.is-active {
+  color: #FFF3D9;
+  border-color: rgba(255, 232, 190, .8);
+  box-shadow:
+    0 0 1.8cqw rgba(255, 226, 170, .35),
+    0 .25cqw 1.6cqw rgba(20, 12, 44, .45),
+    inset 0 1px 0 rgba(255, 244, 222, .3);
+  filter: brightness(1.12) saturate(1.08);
+}
+
+/* ══ 头像 ══════════════════════════════════════════════════════ */
+.avatar {
+  position: relative;
+  width: 2.65cqw;
+  height: 2.65cqw;
+  border-radius: 50%;
+  padding: 0;
+  pointer-events: auto;
+  overflow: hidden;
+  box-shadow:
+    0 0 0 1px rgba(255, 246, 228, .55),
+    0 0 0 3px rgba(255, 246, 228, .14),
+    0 .6cqw 1.6cqw rgba(18, 12, 34, .55);
+  transition: box-shadow .45s var(--ease), transform .45s var(--ease);
+}
+.avatar svg { width: 100%; height: 100%; display: block; }
+.avatar:hover {
+  transform: translateY(-1px);
+  box-shadow:
+    0 0 0 1px rgba(255, 246, 228, .85),
+    0 0 0 3px rgba(255, 246, 228, .2),
+    0 0 3cqw rgba(255, 238, 208, .45);
+}
+
+/* ══ C · 标题（原图为视觉主体，这里只保留真实语义） ══════════ */
+.sr-only {
+  position: absolute;
+  width: 1px; height: 1px;
+  margin: -1px; padding: 0;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* ══ D/E · 月相与主题卡片 ═════════════════════════════════════
+   原图的玻璃边框、月亮、装饰字都保留；
+   只把「会变的那一行」换成真实文本，底下垫一层柔边遮罩抹掉原字。 */
+.cards { display: contents; }
+
+/* 产品定位一句话：桌面端主视觉已足够，默认不占位；手机端显式展示。 */
+.tagline { display: none; }
+
+.card { position: absolute; z-index: 4; }
+
+.card--moon {
+  left: 4.55%;
+  top: calc(var(--uh) * 18.28);
+  width: 11.48%;
+  height: calc(var(--uh) * 23.38);
+}
+
+.card--theme {
+  left: 83.25%;
+  top: calc(var(--uh) * 22.21);
+  width: 13.4%;
+  height: calc(var(--uh) * 17.85);
+  /* 「一键试抽」背后的背景板：ImageGen 水晶星轨生图，薄罩保文字可读 */
+  border-radius: 1.1cqw;
+  overflow: hidden;
+  background:
+    linear-gradient(180deg, rgba(18, 11, 32, .30), rgba(18, 11, 32, .18) 42%, rgba(18, 11, 32, .42)),
+    url("../media/btn-gem-daily.webp?v=20261128f") center / cover no-repeat;
+  border: 1px solid rgba(228, 208, 255, .34);
+  box-shadow: 0 1.4cqw 3.4cqw rgba(6, 3, 14, .5), inset 0 1px 0 rgba(255, 250, 240, .14);
+}
+.card--theme .lived,
+.card--theme .theme-go { z-index: 2; }
+.lived {
+  position: absolute;
+  margin: 0;
+  display: inline-flex;
+  align-items: baseline;
+  gap: .24cqw;
+  white-space: nowrap;
+  transform: translate(-50%, -50%);
+  font-family: var(--serif);
+  color: #FFFCF4;
+  text-shadow: 0 0 1.1cqw rgba(255, 240, 218, .42);
+}
+.lived::before {
+  content: "";
+  position: absolute;
+  inset: -.9cqw -1.5cqw;
+  border-radius: 1.3cqw;
+  background: radial-gradient(ellipse 110% 150% at 50% 50%,
+    rgba(185, 159, 189, .94) 36%,
+    rgba(185, 159, 189, .72) 56%,
+    rgba(185, 159, 189, 0) 74%);
+  z-index: -1;
+}
+
+/* 桌面端的月亮来自原图，这枚图标只在移动端补位 */
+.moon-ico { display: none; }
+
+.lived--moon {
+  left: 49.7%;
+  top: 75.5%;
+  font-size: 1.02cqw;
+  letter-spacing: .1em;
+}
+.lived--moon strong { font-weight: 400; }
+.lived--moon i {
+  font-style: normal;
+  font-size: .7cqw;
+  color: rgba(240, 222, 190, .7);
+  transform: translateY(-.05cqw);
+}
+.lived--moon span {
+  font-size: .78cqw;
+  letter-spacing: .06em;
+  color: rgba(255, 246, 232, .82);
+}
+
+.lived--theme {
+  left: 50%;
+  top: 48.2%;
+  min-width: 9.7cqw;
+  max-width: 92%;
+  justify-content: center;
+  font-size: .9cqw;
+  letter-spacing: .045em;
+}
+.lived--theme::before {
+  inset: -1.05cqw auto;
+  left: 50%;
+  width: 12.9cqw;
+  margin-left: -6.45cqw;
+  border-radius: 0;
+  filter: none;
+  background: linear-gradient(180deg, rgba(118, 102, 134, .97), rgba(112, 96, 129, .97));
+  -webkit-mask-image: linear-gradient(90deg, transparent 0%, #000 1.6%, #000 98.4%, transparent 100%);
+          mask-image: linear-gradient(90deg, transparent 0%, #000 1.6%, #000 98.4%, transparent 100%);
+}
+
+/* 探索入口：盖掉原图按钮，换成可聚焦、可悬停的真实链接 */
+.theme-go {
+  position: absolute;
+  left: 50%;
+  top: 73.2%;
+  transform: translate(-50%, -50%);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 8.62cqw;
+  height: 2.16cqw;
+  border-radius: 999px;
+  /* 水晶按钮：紫水晶生图材质 + 金边；划光单独叠一层，不冲淡生图纹理。
+     划光走 background-position 动画，自动裁进按钮圆角，不影响 ::before 光晕。 */
+  background-image:
+    linear-gradient(100deg, transparent 22%, rgba(255, 244, 224, .3) 50%, transparent 78%),
+    url("../media/btn-gem-daily.webp?v=20261128f");
+  background-size: 48% 220%, cover;
+  background-position: -70% 50%, center;
+  background-repeat: no-repeat;
+  animation: themeShine 4.8s var(--ease) infinite;
+  border: 1px solid rgba(228, 208, 255, .5);
+  box-shadow: 0 0 22px rgba(198, 170, 255, .35), inset 0 0 0 1px rgba(255, 245, 225, .08);
+  font-size: .82cqw;
+  letter-spacing: .2em;
+  text-indent: .2em;
+  color: #FFF7E6;
+  text-shadow: 0 1px 10px rgba(28, 13, 62, .65);
+  transition: color .45s var(--ease), border-color .45s var(--ease), box-shadow .45s var(--ease);
+}
+.theme-go::before {
+  content: "";
+  position: absolute;
+  inset: -.85cqw -1.2cqw;
+  border-radius: 999px;
+  background: radial-gradient(ellipse 108% 150% at 50% 50%,
+    rgba(217, 192, 216, .95) 38%,
+    rgba(217, 192, 216, .74) 58%,
+    rgba(217, 192, 216, 0) 76%);
+  z-index: -1;
+}
+.theme-go:hover,
+.theme-go:focus-visible {
+  color: #FFF7E6;
+  border-color: rgba(255, 240, 214, .8);
+  box-shadow: 0 0 2.6cqw rgba(214, 190, 255, .55);
+  transform: translate(-50%, -50%) translateY(-1px);
+}
+/* 划光：淡高光从左扫到右，走 background-position 动画 */
+@keyframes themeShine {
+  0%   { background-position: -70% 50%, center; }
+  100% { background-position: 250% 50%, center; }
+}
+
+/* ══ F · 五大入口 ══════════════════════════════════════════════ */
+.portals {
+  position: absolute;
+  left: 15.43%;
+  right: 15.43%;
+  top: calc(var(--uh) * 63.76);
+  height: calc(var(--uh) * 24.97);
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 6.51%;
+  z-index: 5;
+}
+
+.portal {
+  position: relative;
+  display: block;
+  border-radius: 5.6cqw 5.6cqw 1cqw 1cqw;
+  -webkit-tap-highlight-color: transparent;
+  transition: transform .55s var(--ease);
+}
+.portal:active { transform: translateY(.15cqw) scale(.994); }
+
+/* 悬停光晕：只描边 + 柔光，不遮挡原图 */
+.portal__ring {
+  position: absolute;
+  inset: -2% -6% -3%;
+  border-radius: 6cqw 6cqw 1.2cqw 1.2cqw;
+  pointer-events: none;
+  box-shadow: inset 0 0 0 1px rgba(248, 228, 190, 0);
+  transition: box-shadow .55s var(--ease), background .55s var(--ease);
+}
+.portal:hover .portal__ring,
+.portal:focus-visible .portal__ring {
+  box-shadow:
+    inset 0 0 0 1px rgba(248, 228, 190, .5),
+    inset 0 -2cqw 4cqw rgba(255, 238, 206, .18),
+    0 0 4cqw rgba(255, 240, 212, .22);
+  background: radial-gradient(64% 44% at 50% 82%, rgba(255, 242, 214, .16), transparent 72%);
+}
+
+/* 铭牌：抹掉原图烘焙的文字，放真实文本（整张图仍是独立热区，不是图片按钮） */
+.portal__label {
+  position: absolute;
+  left: 2.6%;
+  right: 2.6%;
+  top: 24%;
+  bottom: 2%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0;
+  padding-bottom: .42cqw;
+  border-radius: 0 0 1.4cqw 1.4cqw;
+  background: linear-gradient(180deg,
+    rgba(150, 132, 172, 0) 0%,
+    rgba(148, 130, 170, .26) 9%,
+    rgba(142, 124, 166, .56) 18%,
+    rgba(132, 116, 158, .80) 27%,
+    rgba(118, 102, 144, .925) 36%,
+    rgba(108, 94, 132, .962) 46%,
+    rgba(103, 89, 127, .97) 62%,
+    rgba(120, 104, 142, .966) 82%,
+    rgba(136, 118, 156, .945) 94%,
+    rgba(148, 128, 164, .90) 100%);
+  -webkit-mask-image: linear-gradient(90deg, transparent 0%, #000 7%, #000 93%, transparent 100%);
+          mask-image: linear-gradient(90deg, transparent 0%, #000 7%, #000 93%, transparent 100%);
+  transition: background .55s var(--ease);
+}
+.portal:hover .portal__label {
+  background: linear-gradient(180deg,
+    rgba(158, 140, 178, 0) 0%,
+    rgba(156, 138, 176, .30) 9%,
+    rgba(148, 130, 172, .60) 18%,
+    rgba(138, 120, 164, .84) 27%,
+    rgba(124, 108, 150, .938) 36%,
+    rgba(112, 98, 136, .968) 46%,
+    rgba(106, 92, 130, .974) 62%,
+    rgba(124, 108, 146, .97) 82%,
+    rgba(140, 120, 160, .95) 94%,
+    rgba(150, 130, 166, .91) 100%);
+}
+
+.portal__label b {
+  font-family: var(--serif);
+  font-weight: 600;
+  font-size: 1.18cqw;
+  line-height: 1;
+  letter-spacing: .012em;
+  text-indent: .012em;
+  margin-bottom: 1.56cqw;
+  color: #FFFDF8;
+  text-shadow:
+    0 .05cqw .1cqw rgba(24, 16, 40, .55),
+    0 .12cqw .9cqw rgba(18, 12, 34, .55);
+  transition: color .45s var(--ease), text-shadow .45s var(--ease);
+}
+.portal:hover .portal__label b {
+  color: #FFF8E6;
+  text-shadow: 0 0 1.6cqw rgba(255, 238, 202, .8);
+}
+
+.portal__label em {
+  font-style: normal;
+  font-size: .75cqw;
+  line-height: 1.2;
+  letter-spacing: .055em;
+  margin-bottom: .06cqw;
+  color: rgba(255, 250, 244, .88);
+  text-shadow: 0 .06cqw .1cqw rgba(24, 16, 40, .6);
+  transition: color .45s var(--ease);
+}
+.portal:hover .portal__label em { color: rgba(252, 246, 238, .95); }
+
+.portal__go {
+  margin-top: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.67cqw;
+  height: 1.67cqw;
+  border-radius: 50%;
+  border: 1px solid rgba(244, 226, 192, .5);
+  color: var(--gold-1);
+  transition: transform .5s var(--ease), background .5s var(--ease),
+              border-color .5s var(--ease), color .5s var(--ease);
+}
+.portal__go svg { width: .95cqw; height: .95cqw; }
+.portal:hover .portal__go {
+  transform: translateX(.25cqw);
+  background: rgba(255, 244, 222, .92);
+  border-color: transparent;
+  color: #2A2040;
+}
+
+/* ══ 移动端任务栏（桌面端隐藏，由原图顶部导航承担） ══════════ */
+.tabbar { display: none; }
+
+/* ══ 页脚（桌面端交由原图，移动端显示） ═══════════════════════ */
+.foot { display: none; }
+
+/* ══ 空间入口面板 ═════════════════════════════════════════════ */
+.gate {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+}
+.gate[hidden] { display: none; }
+
+.gate__scrim {
+  position: absolute;
+  inset: 0;
+  background: rgba(14, 10, 28, .42);
+  backdrop-filter: blur(6px) saturate(1.05);
+  animation: scrimIn .5s var(--ease) both;
+}
+
+@keyframes scrimIn { from { opacity: 0; } to { opacity: 1; } }
+
+.gate__panel {
+  position: relative;
+  width: min(500px, 94vw);
+  padding: 26px 26px 24px;
+  text-align: center;
+  color: #F8F2FC;
+  border: 46px solid transparent;
+  border-image: url("../media/post/dialog-frame.webp") 150 fill / 46px / 0 stretch;
+  border-radius: 0;
+  text-shadow: 0 1px 8px rgba(18, 8, 40, .5);
+  box-shadow: 0 40px 90px -40px rgba(8, 5, 20, .9);
+  animation: panelIn .62s var(--ease) both;
+}
+
+@keyframes panelIn {
+  from { opacity: 0; transform: translateY(14px) scale(.985); filter: blur(4px); }
+  to   { opacity: 1; transform: none; filter: blur(0); }
+}
+
+.gate__x {
+  position: absolute;
+  top: 4px; right: 2px;
+  width: 30px; height: 30px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  color: rgba(246, 236, 240, .7);
+  transition: color .35s var(--ease), background .35s var(--ease);
+}
+.gate__x svg { width: 14px; height: 14px; }
+.gate__x:hover { color: var(--gold-0); background: rgba(255, 246, 232, .08); }
+
+.gate__kicker {
+  font-size: 9px;
+  letter-spacing: .5em;
+  text-indent: .5em;
+  color: rgba(240, 222, 190, .62);
+}
+
+.gate__title {
+  margin-top: 14px;
+  font-family: var(--serif);
+  font-weight: 400;
+  font-size: clamp(26px, 3vw, 34px);
+  letter-spacing: .16em;
+  text-indent: .16em;
+  color: var(--pearl);
+  text-shadow: 0 0 32px rgba(255, 240, 214, .4);
+}
+
+.gate__en {
+  margin-top: 6px;
+  font-family: var(--serif);
+  font-size: 11px;
+  letter-spacing: .34em;
+  text-indent: .34em;
+  color: rgba(240, 222, 190, .58);
+}
+
+.gate__desc {
+  margin-top: 22px;
+  font-size: 13px;
+  letter-spacing: .14em;
+  color: rgba(246, 238, 244, .8);
+}
+
+.gate__soon {
+  margin-top: 10px;
+  font-size: 11px;
+  letter-spacing: .16em;
+  color: rgba(238, 226, 240, .4);
+}
+
+.gate__actions {
+  margin-top: 30px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+}
+
+.gate__back {
+  padding: 10px 26px;
+  border-radius: 999px;
+  border: 1px solid rgba(244, 226, 192, .5);
+  font-size: 12px;
+  letter-spacing: .22em;
+  text-indent: .22em;
+  color: var(--gold-0);
+  transition: all .45s var(--ease);
+}
+.gate__back:hover {
+  color: #2A2040;
+  background: linear-gradient(140deg, #FDF3DC, #E7CD9E 60%, #F6E7C8);
+  border-color: transparent;
+  box-shadow: 0 0 30px rgba(246, 226, 186, .45);
+}
+
+/* 已建成空间的主入口（星际通讯局）：宝石面板材质 + 光流 */
+@keyframes gemFlow {
+  0%   { transform: translateX(-150%) skewX(-12deg); }
+  100% { transform: translateX(320%)  skewX(-12deg); }
+}
+.gate__enter {
+  position: relative;
+  padding: 10px 26px;
+  border-radius: 999px;
+  font-size: 12px;
+  letter-spacing: .22em;
+  text-indent: .22em;
+  text-decoration: none;
+  color: #FFF7E6;
+  text-shadow: 0 1px 10px rgba(28, 13, 62, .65);
+  background: url("../media/btn-gem-primary.webp?v=20261128a") center / cover no-repeat;
+  border: 1px solid rgba(228, 208, 255, .42);
+  box-shadow: 0 0 26px rgba(198, 170, 255, .35), inset 0 0 0 1px rgba(255, 245, 225, .08);
+  overflow: hidden;
+  transition: all .45s var(--ease);
+}
+.gate__enter::after {
+  content: "";
+  position: absolute; top: -60%; bottom: -60%; left: 0; width: 44%;
+  background: linear-gradient(100deg, transparent 10%, rgba(255, 241, 218, .36) 50%, transparent 90%);
+  transform: translateX(-150%) skewX(-12deg);
+  animation: gemFlow 5.2s var(--ease) infinite;
+  pointer-events: none;
+}
+.gate__enter:hover {
+  box-shadow: 0 0 40px rgba(214, 190, 255, .55);
+  transform: translateY(-1px);
+}
+.gate__enter[hidden] { display: none; }
+
+/* ══ 入场：画面先到，界面随后浮现 ═════════════════════════════ */
+.plate__art { animation: artIn 1.6s var(--ease) both; }
+@keyframes artIn {
+  from { opacity: 0; transform: scale(1.015); }
+  to   { opacity: 1; transform: none; }
+}
+
+.bar, .card, .portals {
+  animation: uiIn 1.5s var(--ease) both;
+}
+.bar      { animation-delay: .35s; }
+.card--moon  { animation-delay: .8s; }
+.card--theme { animation-delay: .9s; }
+.portals  { animation-delay: 1.05s; }
+
+@keyframes uiIn {
+  from { opacity: 0; transform: translateY(12px); }
+  to   { opacity: 1; }
+}
+
+/* ══ 平板 / 手机：重新排版，不拉伸原图 ═════════════════════════ */
+@media (max-width: 900px) {
+  html, body { background: #0F0B1E; }
+
+  .hall {
+    display: block;
+    min-height: 100svh;
+    overflow: visible;
+  }
+  .hall__ambient { display: none; }
+  .hall__vignette { display: none; }
+
+  .plate {
+    width: 100%;
+    height: auto;
+    aspect-ratio: auto;
+    container-type: inline-size;
+    --uh: 0.62vw;
+  }
+
+  /* 顶部保留原图：整幅画面的上 2/3（宫殿 + 月亮 + 标题），不裁两侧；
+     原图里烘焙的入口行落在裁切线以下，因此不会被“复制”一次 */
+  .plate { --hero: min(67vw, 50svh); }
+
+  .plate__art {
+    position: absolute;
+    left: -55.7%;
+    top: 0;
+    width: 212%;
+    height: var(--hero);
+    object-fit: cover;
+    object-position: 50% 14.6%;
+    z-index: 0;
+  }
+  .plate__grade {
+    position: absolute;
+    inset: 0 0 auto;
+    height: var(--hero);
+    z-index: 1;
+    background: linear-gradient(180deg,
+      rgba(13, 9, 26, .16) 0,
+      rgba(13, 9, 26, .12) calc(var(--hero) * .16),
+      rgba(13, 9, 26, .22) calc(var(--hero) * .58),
+      rgba(13, 9, 26, .82) calc(var(--hero) * .9),
+      #0D0920 var(--hero),
+      #0D0920 100%);
+  }
+
+  .ui {
+    position: relative;
+    z-index: 2;
+    display: flex;
+    flex-direction: column;
+    gap: 6vw;
+    padding: calc(var(--hero) - 15vw) 5vw calc(env(safe-area-inset-bottom, 0px) + 28vw);
+  }
+
+  .bar {
+    position: static;
+    padding: 0;
+    display: grid;
+    grid-template-columns: 1fr auto;
+    align-items: center;
+    column-gap: 4vw;
+    row-gap: 4.5vw;
+  }
+  .logo { grid-area: 1 / 1; }
+  .avatar { grid-area: 1 / 2; }
+  .logo {
+    position: static;
+    width: auto;
+    height: auto;
+    gap: 2.6vw;
+    align-items: center;
+  }
+  .logo__veil { display: none; }
+  .logo__mark { display: block; width: 9.4vw; height: 9.4vw; }
+  .logo__word { font-size: 2.55vw; line-height: 1.25; letter-spacing: .24em; }
+  .avatar { width: 8.4vw; height: 8.4vw; }
+
+  /* B · 导航：手机端移到屏幕底部，玻璃 + 金线与大厅同一语言 */
+  .nav { display: none; }
+
+  .tabbar {
+    position: fixed;
+    left: 4vw;
+    right: 4vw;
+    bottom: calc(env(safe-area-inset-bottom, 0px) + 3.6vw);
+    z-index: 30;
+    display: grid;
+    grid-template-columns: repeat(5, 1fr);
+    align-items: stretch;
+    padding: 2.4vw 1.2vw 2vw;
+    border-radius: 6.4vw;
+    border: 1px solid rgba(240, 222, 190, .22);
+    background:
+      radial-gradient(130% 190% at 50% 0%, rgba(132, 112, 172, .42), transparent 74%),
+      linear-gradient(180deg, rgba(32, 23, 56, .84), rgba(15, 10, 30, .95));
+    backdrop-filter: blur(18px) saturate(1.1);
+    box-shadow:
+      0 1.2vw 3.4vw rgba(8, 5, 18, .62),
+      inset 0 1px 0 rgba(255, 248, 232, .18);
+  }
+  .tabbar::before {
+    content: "";
+    position: absolute;
+    left: 16%; right: 16%; top: -1px;
+    height: 1px;
+    background: linear-gradient(90deg, transparent, rgba(246, 226, 190, .6), transparent);
+  }
+  .tabbar a {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 1vw;
+    padding: 1.5vw 0 1.2vw;
+    font-family: var(--serif);
+    font-size: 2.7vw;
+    letter-spacing: .14em;
+    text-indent: .14em;
+    color: rgba(236, 226, 244, .58);
+    transition: color .4s var(--ease), text-shadow .4s var(--ease);
+  }
+  .tabbar a svg {
+    width: 4.8vw;
+    height: 4.8vw;
+    color: rgba(215, 197, 164, .55);
+    transition: color .4s var(--ease), filter .4s var(--ease), transform .4s var(--ease);
+  }
+  .tabbar a + a::before {
+    content: "";
+    position: absolute;
+    left: 0; top: 24%; bottom: 24%;
+    width: 1px;
+    background: linear-gradient(180deg, transparent, rgba(240, 222, 190, .2), transparent);
+  }
+  .tabbar a::after {
+    content: "";
+    position: absolute;
+    left: 50%; bottom: .5vw;
+    width: 0; height: 1px;
+    transform: translateX(-50%);
+    background: linear-gradient(90deg, transparent, #F6E2BE, transparent);
+    transition: width .45s var(--ease), opacity .45s var(--ease);
+  }
+  .tabbar a.is-active {
+    color: #F6E2BE;
+    text-shadow: 0 0 2.4vw rgba(255, 238, 206, .5);
+  }
+  .tabbar a.is-active svg {
+    color: #FFEFC9;
+    filter: drop-shadow(0 0 1.2vw rgba(255, 236, 196, .65));
+    transform: translateY(-.2vw);
+  }
+  .tabbar a.is-active::after { width: 62%; }
+
+  /* 手机端：月相卡信息次要，收起；今日主题卡改为流内展示，
+     给第一次来的人一个明确的「下一步」。 */
+  .cards {
+    display: flex;
+    flex-direction: column;
+    gap: 3.2vw;
+  }
+  .card--moon { display: none; }
+  .card--theme {
+    position: relative;
+    width: auto;
+    height: auto;
+    left: auto;
+    top: auto;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 3vw;
+    padding: 5vw 6vw;
+    border-radius: 3vw;
+    border: 1px solid rgba(228, 208, 255, .36);
+    /* 手机端同样用 ImageGen 水晶星轨生图做背景板 */
+    background:
+      linear-gradient(180deg, rgba(18, 11, 32, .28), rgba(18, 11, 32, .16) 42%, rgba(18, 11, 32, .44)),
+      url("../media/btn-gem-daily.webp?v=20261128f") center / cover no-repeat;
+    box-shadow: 0 10px 28px rgba(6, 3, 14, .45), inset 0 1px 0 rgba(255, 250, 240, .14);
+    animation: none;
+  }
+  .tagline {
+    display: block;
+    margin: 0;
+    text-align: center;
+    font-family: var(--serif);
+    font-size: 3.4vw;
+    letter-spacing: .06em;
+    line-height: 1.6;
+    color: rgba(246, 236, 252, .82);
+    text-shadow: 0 .4vw 1.6vw rgba(24, 16, 40, .5);
+  }
+
+  .moon-ico { display: block; width: 38%; margin: 0 auto 3vw; }
+  .moon-ico svg { display: block; width: 100%; }
+
+  .lived,
+  .lived--moon,
+  .lived--theme {
+    position: static;
+    left: auto;
+    top: auto;
+    transform: none;
+    min-width: 0;
+    max-width: none;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: center;
+    text-align: center;
+    white-space: normal;
+  }
+  .lived::before { display: none; }
+  .lived--moon { font-size: 4.6vw; letter-spacing: .06em; }
+  .lived--moon i { font-size: 3.2vw; }
+  .lived--moon span { font-size: 3.2vw; }
+  .lived--theme { font-size: 3.5vw; line-height: 1.6; letter-spacing: .02em; }
+
+  .theme-go {
+    position: static;
+    transform: none;
+    width: auto;
+    height: auto;
+    align-self: center;
+    margin-top: 3.2vw;
+    padding: 2.1vw 5.4vw;
+    font-size: 2.9vw;
+  }
+  .theme-go::before { display: none; }
+
+  /* 五大入口：真实卡片，2 列，最后一个通栏 */
+  .portals {
+    position: static;
+    height: auto;
+    left: auto; right: auto; top: auto;
+    grid-template-columns: 1fr 1fr;
+    gap: 3vw;
+  }
+  .portal {
+    min-height: 40vw;
+    overflow: hidden;
+    padding: 4.4vw;
+    display: flex;
+    align-items: flex-end;
+    border-radius: 3vw;
+    border: 1px solid rgba(240, 222, 190, .22);
+    background:
+      radial-gradient(90% 70% at 50% 0%, rgba(238, 222, 244, .16), transparent 72%),
+      linear-gradient(170deg, rgba(56, 45, 84, .84), rgba(32, 26, 52, .9));
+    backdrop-filter: blur(10px);
+    box-shadow: inset 0 1px 0 rgba(255, 250, 240, .12);
+  }
+  .portal__ring { inset: 0; border-radius: 3vw; }
+
+  /* 移动端每张卡片带一段原图画面（取自该空间的拱门插画），保持同一视觉语言 */
+  .portal::after {
+    content: "";
+    position: absolute;
+    left: 0; right: 0; top: 0;
+    height: 54%;
+    background-image: url("../media/starrtrack-hall.webp?v=20261128a");
+    background-repeat: no-repeat;
+    background-size: 460cqw auto;
+    -webkit-mask-image: linear-gradient(180deg, rgba(0, 0, 0, .95) 0%, rgba(0, 0, 0, .58) 55%, transparent 100%);
+            mask-image: linear-gradient(180deg, rgba(0, 0, 0, .95) 0%, rgba(0, 0, 0, .58) 55%, transparent 100%);
+    pointer-events: none;
+  }
+  .portal::before {
+    content: "";
+    position: absolute;
+    left: 0; right: 0; bottom: 0;
+    height: 64%;
+    background: linear-gradient(180deg,
+      rgba(16, 11, 30, 0) 0%,
+      rgba(16, 11, 30, .38) 38%,
+      rgba(16, 11, 30, .74) 100%);
+    pointer-events: none;
+    z-index: 1;
+  }
+  .portal[data-space="tarot"]::after   { background-position: -71cqw -170.6cqw; }
+  .portal[data-space="post"]::after    { background-position: -138.8cqw -170.6cqw; }
+  .portal[data-space="cottage"]::after { background-position: -206.6cqw -170.6cqw; }
+  .portal[data-space="archive"]::after { background-position: -274.4cqw -170.6cqw; }
+  .portal[data-space="daily"]::after   { background-position: -342.2cqw -170.6cqw; }
+  .portal__label {
+    position: relative;
+    z-index: 1;
+    top: auto; left: auto; right: auto; bottom: auto;
+    align-items: flex-start;
+    gap: 1.2vw;
+    padding-bottom: 0;
+    background: none;
+    border-radius: 0;
+    transition: none;
+  }
+  .portal:hover .portal__label { background: none; }
+  .portal__label b { font-size: 4.2vw; letter-spacing: .02em; text-align: left; }
+  .portal__label em { font-size: 2.8vw; text-align: left; }
+  .portal__go { margin-top: 1.6vw; width: 6.4vw; height: 6.4vw; }
+  .portal__go svg { width: 3.2vw; height: 3.2vw; }
+  .portal:last-child { grid-column: span 2; min-height: 24vw; }
+
+  .foot {
+    display: flex;
+    flex-direction: column;
+    gap: 1.6vw;
+    align-items: center;
+    padding-top: 3vw;
+    font-size: 2.4vw;
+    letter-spacing: .18em;
+    color: rgba(238, 228, 244, .38);
+    text-align: center;
+  }
+}
+
+@media (max-width: 900px) and (orientation: landscape) {
+  /* 横屏：主图按宽度铺满，纵向取中段；任务栏收窄居中 */
+  .plate { --hero: 44svh; }
+  .plate__art {
+    left: -20%;
+    width: 140%;
+    height: var(--hero);
+    object-position: 50% 48%;
+  }
+  .tabbar { left: 24vw; right: 24vw; }
+  .portal { min-height: 24vw; }
+}
+
+html{ scroll-behavior: auto; }
+html[data-motion="reduced"] *, html[data-motion="reduced"] *::before, html[data-motion="reduced"] *::after{
+    animation-duration: .001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: .001ms !important;
+  }
+html[data-motion="reduced"] .plate__art, html[data-motion="reduced"] .bar, html[data-motion="reduced"] .card, html[data-motion="reduced"] .portals{ opacity: 1 !important; transform: none !important; filter: none !important; }
+
+/* ===== hall-motion.css ===== */
+/* ══════════════════════════════════════════════════════════════
+   DIMENSION ANCHOR — STARTRACK HALL / MOTION DEMO
+   在原设计图之上只做「光」的层：双轨道、月面呼吸、空气微动。
+   不放任何新装饰、不改原布局、不动入口组件。
+
+   轨道为纯 SVG 矢量（.orbitsvg），不截取原画任何像素。
+   ══════════════════════════════════════════════════════════════ */
+
+.hall { overflow-x: clip; }
+
+/* ══ 独立矢量轨道 ═══════════════════════════════════════════════
+   两条环都是 SVG 椭圆，几何绕原图月亮的实际圆心 (824, 270)、
+   半径 197 定位。没有任何截图、没有把背景或月亮放进素材。
+
+   一根轨道由 6 层同路径描边叠成，读起来才是一根「管子」而不是一条线：
+     ① halo--wide / halo   外溢光（宽、极淡）—— 堆光，不用 filter
+     ② shade               下缘暗边（下移 2.4px）—— 管子的厚度
+     ③ base                管身本体（沿短轴的银紫金属渐变）
+     ④ core                上缘镜面线（上移 1.35px）—— 管子的高光棱
+     ⑤ facet--far / --near 晶体分段：远半圈窄而暗、近半圈宽而亮，
+                           段沿环走动 = 环体在转
+     ⑥ glint 组            流星状流动高光（拖尾 + 头部 + 头部辉光）
+
+   前后遮挡：同一条 path、同一组动画参数画两份，各自被一个 mask 裁掉
+   不需要的部分 —— 所以轨迹严格连续、运动严格同步，接缝不会错位。
+     · #orbBack   挖掉月盘（r200，3px 羽化）→ 月后段，环从月亮背后过
+     · #mDisc ∧ #mNearY  只留「月盘内 + 近半圈」→ 月前段，环压在月亮前面
+   ═══════════════════════════════════════════════════════════════ */
+.orbitsvg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 2;
+  pointer-events: none;
+  overflow: visible;
+}
+
+/* ① 外溢光：几层更宽的半透明描边，比 filter / drop-shadow 便宜得多 */
+.orb__halo {
+  fill: none;
+  stroke: #D9C6FF;
+  stroke-width: 15;
+  stroke-linecap: round;
+  opacity: .10;
+}
+.orb__halo--wide { stroke-width: 36; opacity: .045; }
+.orb--b .orb__halo { stroke-width: 11; opacity: .08; }
+.orb--b .orb__halo--wide { stroke-width: 26; opacity: .035; }
+
+/* ② 下缘暗边：让轨道成为一根有厚度的柱子，而不是一条线 */
+.orb__shade {
+  fill: none;
+  stroke: #1F1730;
+  stroke-width: 6.4;
+  stroke-linecap: round;
+  opacity: .30;
+}
+.orb--b .orb__shade { stroke-width: 4.8; opacity: .22; }
+
+/* ③ 管身本体：银紫金属渐变，沿各自椭圆的短轴明暗（远端暗、近端亮） */
+.orb__base {
+  fill: none;
+  stroke-width: 4.6;
+  stroke-linecap: round;
+}
+.orb--b .orb__base { stroke-width: 3.4; }
+
+/* ④a 柱面亮带：管身中段偏上的一层浅高光，宽度约为管身一半。
+   没有它，加粗后的管身会变成一根扁平的色带。 */
+.orb__inner {
+  fill: none;
+  stroke: #FFFFFF;
+  stroke-width: 2.3;
+  stroke-linecap: round;
+  opacity: .22;
+}
+.orb--b .orb__inner { stroke-width: 1.6; opacity: .24; }
+
+/* ④ 上缘镜面线：一根上移 2.4px 的白色细线，形成柱面高光 */
+.orb__core {
+  fill: none;
+  stroke: #FFFFFF;
+  stroke-width: 1.35;
+  stroke-linecap: round;
+  opacity: .95;
+}
+.orb--b .orb__core { stroke-width: 1.0; opacity: .78; }
+
+/* ⑤ 晶体分段 —— 环体的物质本身，这一层才是「环在转」的主体。
+   环不是一根光滑的管子，而是一圈晶体段拼起来的：段与段之间有一道暗缝。
+   这些段沿椭圆走动，看到的就是环体在自转。
+
+   明暗两层交替咬合，拼成一条不间断的环（不会变成虚线）：
+     --lit   亮段  3.0 / 2.0（百分比弧长）→ 一圈约 20 段
+     --dark  暗缝  2.0 / 3.0，整体相位偏移 3.0，正好填满亮段之间的空档
+   两层同周期、同方向、同起点，所以整圈图案是刚性的 ——
+   像一件实体在转，而不是一道光在环上游走。
+
+   远近差异（空间感的来源）：
+     远半圈（绕到月亮后面）段面窄、暗（1.4px / .45）；
+     近半圈（朝向观者）段面宽、亮（2.8px / .95）。
+     同一段从远侧走到近侧会变宽变亮。 */
+.orb__facet {
+  fill: none;
+  stroke-linecap: butt;
+}
+.orb__facet--lit { stroke: #FFFFFF; stroke-dasharray: 3.0 2.0; }
+.orb__facet--dark { stroke: #4B3D6E; stroke-dasharray: 2.0 3.0; }
+
+.orb__facet--lit.orb__facet--near  { stroke-width: 2.8; opacity: .95; }
+.orb__facet--dark.orb__facet--near { stroke-width: 3.4; opacity: .52; }
+.orb__facet--lit.orb__facet--far   { stroke-width: 1.4; opacity: .45; }
+.orb__facet--dark.orb__facet--far  { stroke-width: 2.2; opacity: .34; }
+
+.orb--a .orb__facet--lit  { animation: orbFlowA  30s linear infinite; }
+.orb--a .orb__facet--dark { animation: orbFlowA2 30s linear infinite; }
+
+.orb--b .orb__facet--lit  { stroke-dasharray: 2.4 1.6; animation: orbFlowB  20s linear infinite; }
+.orb--b .orb__facet--dark { stroke-dasharray: 1.6 2.4; animation: orbFlowB2 20s linear infinite; }
+
+/* ⑥ 流动高光：拖尾 + 头部 + 头部辉光，三者同一组 keyframes，
+   靠 dasharray 的前导「0 16」把头部推到拖尾前端 —— 一颗带尾巴的流星。
+   （pathLength=100，所以这里所有数字都是环周长百分比） */
+.orb__glint {
+  fill: none;
+  stroke: #E4D4FF;
+  stroke-width: 3.0;
+  stroke-linecap: round;
+  stroke-dasharray: 9 91;
+  opacity: .40;
+}
+.orb__glint--head {
+  stroke: #FFFFFF;
+  stroke-width: 5.2;
+  stroke-dasharray: 0 9 1.6 89.4;
+  opacity: 1;
+}
+.orb__glint--bloom {
+  stroke: #DDC8FF;
+  stroke-width: 17;
+  stroke-dasharray: 0 8.6 3.4 88;
+  opacity: .30;
+}
+/* 第二颗错相的星：环上始终有余韵，不是单点绕圈 */
+.orb__glint--alt { opacity: .30; stroke-dasharray: 4 96; animation-delay: -15s !important; }
+.orb__glint--head.orb__glint--alt { opacity: .60; stroke-dasharray: 0 5 1.3 93.7; }
+
+.orb--b .orb__glint { stroke-width: 2.3; stroke-dasharray: 7 93; opacity: .36; }
+.orb--b .orb__glint--head { stroke-width: 4.0; stroke-dasharray: 0 7 1.3 91.7; }
+.orb--b .orb__glint--bloom { stroke-width: 13; stroke-dasharray: 0 6.6 2.8 90.6; opacity: .26; }
+.orb--b .orb__glint--alt { animation-delay: -10s !important; }
+.orb--b .orb__glint--head.orb__glint--alt { stroke-dasharray: 0 4 1.1 94.9; }
+
+/* 两条轨道方向相反、周期不同，各自独立：
+     A 逆时针 30s／圈   B 顺时针 20s／圈
+   path 的绘制方向在屏幕上是顺时针，所以
+     dashoffset 递增 = 逆向流动 = 逆时针；dashoffset 递减 = 顺时针。 */
+.orb--a .orb__glint { animation: orbFlowA 30s linear infinite; }
+.orb--b .orb__glint { animation: orbFlowB 20s linear infinite; }
+
+@keyframes orbFlowA {
+  from { stroke-dashoffset: 0; }
+  to   { stroke-dashoffset: 100; }
+}
+@keyframes orbFlowB {
+  from { stroke-dashoffset: 0; }
+  to   { stroke-dashoffset: -100; }
+}
+
+/* 暗缝层的相位比亮段错开半个周期（2.0 / 1.7 = 亮段长度），
+   两层正好咬合成一条不间断的环。 */
+@keyframes orbFlowA2 {
+  from { stroke-dashoffset: 3.0; }
+  to   { stroke-dashoffset: 103.0; }
+}
+@keyframes orbFlowB2 {
+  from { stroke-dashoffset: -2.4; }
+  to   { stroke-dashoffset: -102.4; }
+}
+
+/* 月前段：更硬、更清 —— 不要外发光，管身略粗，上缘高光更亮，
+   下缘阴影加重（在亮月面上压出一道接触阴影，纵深才立得住） */
+.orb--front .orb__core { opacity: .98; stroke-width: 1.5; }
+.orb--front .orb__inner { opacity: .38; }
+.orb--front .orb__shade { opacity: .44; }
+.orb--front .orb__facet--near { opacity: .72; }
+/* 月面上的一道接触阴影：环压过月面时，环的下缘要在月亮上留一道暗痕，
+   否则会像贴纸。这一层比月后段的阴影更实、更宽一点。 */
+.orb--front .orb__shade { stroke-width: 7.2; }
+
+/* 沿路径移动的微弱光点。路径由 JS 从 SVG 里的同一条 path 取，
+   保证光点与描边严丝合缝地走在同一条线上。 */
+.orb__spark {
+  fill: #FFFDF6;
+  offset-rotate: 0deg;
+  offset-distance: 0%;
+  opacity: .95;
+}
+.orb--b .orb__spark { opacity: .8; }
+
+.orb__spark--a { animation: orbSparkA 30s linear infinite; }
+.orb__spark--b { animation: orbSparkB 20s linear infinite; }
+@keyframes orbSparkA {
+  from { offset-distance: 100%; }
+  to   { offset-distance: 0%; }
+}
+@keyframes orbSparkB {
+  from { offset-distance: 0%; }
+  to   { offset-distance: 100%; }
+}
+
+/* ── 月面内部呼吸（原图月亮不动，只让内部光缓一点） ───────── */
+.mx-moon {
+  position: absolute;
+  left: 49.28%;
+  top: 28.69%;
+  width: 23.56%;
+  aspect-ratio: 1;
+  transform: translate(-50%, -50%) scale(1);
+  border-radius: 50%;
+  pointer-events: none;
+  z-index: 4;
+  mix-blend-mode: screen;
+  opacity: .10;
+  background:
+    radial-gradient(circle at 44% 40%,
+      rgba(255, 253, 244, .70) 0%,
+      rgba(250, 236, 255, .34) 42%,
+      rgba(224, 208, 255, 0) 72%);
+  -webkit-mask-image: radial-gradient(circle, #000 52%, rgba(0,0,0,.55) 68%, transparent 82%);
+          mask-image: radial-gradient(circle, #000 52%, rgba(0,0,0,.55) 68%, transparent 82%);
+  animation: mxBreath 17s ease-in-out infinite;
+}
+
+/* 月面偏另一侧的冷光，错相，制造极轻的折射变化 */
+.mx-moon--cool {
+  left: 51.1%;
+  top: 30.2%;
+  width: 20%;
+  background:
+    radial-gradient(circle at 60% 58%,
+      rgba(232, 224, 255, .55) 0%,
+      rgba(206, 196, 255, .22) 46%,
+      rgba(206, 196, 255, 0) 74%);
+  animation-duration: 23s;
+  animation-delay: -8s;
+  opacity: .06;
+}
+
+@keyframes mxBreath {
+  0%, 100% { opacity: .085; transform: translate(-50%, -50%) scale(1); }
+  46%      { opacity: .155; transform: translate(-50%, -50%) scale(1.018); }
+}
+
+/* 月盘内部的一小片光在极小的范围里游移：
+   让「内部折射光在变」而不只是整体变亮。 */
+.mx-moon--drift {
+  left: 49.7%;
+  top: 29.3%;
+  width: 13.5%;
+  opacity: .05;
+  background: radial-gradient(circle at 50% 50%,
+    rgba(255, 251, 240, .90) 0%,
+    rgba(255, 242, 222, .34) 44%,
+    rgba(246, 234, 255, 0) 76%);
+  animation: mxDriftLight 31s ease-in-out infinite;
+}
+@keyframes mxDriftLight {
+  0%, 100% { opacity: .032; transform: translate(-50%, -50%) translate(-14%, -18%) scale(1); }
+  28%      { opacity: .058; transform: translate(-50%, -50%) translate(9%, -24%) scale(1.06); }
+  55%      { opacity: .042; transform: translate(-50%, -50%) translate(20%, 6%) scale(1.02); }
+  78%      { opacity: .060; transform: translate(-50%, -50%) translate(-6%, 20%) scale(1.05); }
+}
+
+/* ── 环境：原有雾气的一点点流动 ───────────────────────────── */
+.mx-haze {
+  position: absolute;
+  inset: 18% -12% 6% -12%;
+  z-index: 4;
+  pointer-events: none;
+  mix-blend-mode: screen;
+  opacity: .05;
+  background:
+    radial-gradient(42% 26% at 26% 62%, rgba(226, 214, 255, .85), transparent 72%),
+    radial-gradient(36% 22% at 71% 66%, rgba(255, 242, 224, .7), transparent 74%);
+  filter: blur(18px);
+  will-change: transform;
+  animation: mxDrift 54s ease-in-out infinite alternate;
+}
+
+@keyframes mxDrift {
+  from { transform: translate3d(-1.4%, 0, 0); }
+  to   { transform: translate3d(1.6%, -.6%, 0); }
+}
+
+/* 远景星光：只做极缓的整体明暗，不新增星点 */
+.mx-skyglow {
+  position: absolute;
+  inset: 0 0 46% 0;
+  z-index: 3;
+  pointer-events: none;
+  mix-blend-mode: screen;
+  opacity: .03;
+  background: radial-gradient(52% 40% at 50% 34%, rgba(210, 200, 255, .8), transparent 74%);
+  animation: mxSky 38s ease-in-out infinite;
+}
+@keyframes mxSky {
+  0%, 100% { opacity: .018; }
+  50%      { opacity: .046; }
+}
+
+/* ── 入口交互：只在原热区上加克制的光反馈 ─────────────────── */
+.portal__flash {
+  position: absolute;
+  left: 50%;
+  top: 54%;
+  width: 8%;
+  aspect-ratio: 1;
+  transform: translate(-50%, -50%) scale(.2);
+  border-radius: 50%;
+  pointer-events: none;
+  opacity: 0;
+  background: radial-gradient(circle,
+    rgba(255, 250, 235, .95) 0%,
+    rgba(255, 236, 200, .55) 26%,
+    rgba(226, 208, 255, .22) 52%,
+    rgba(226, 208, 255, 0) 74%);
+  mix-blend-mode: screen;
+}
+.portal.is-charging .portal__flash {
+  animation: mxFlash 900ms cubic-bezier(.16, .84, .3, 1) forwards;
+}
+.portal.is-charging .portal__ring {
+  box-shadow:
+    inset 0 0 0 1px rgba(255, 240, 210, .72),
+    inset 0 -2cqw 5cqw rgba(255, 238, 206, .26),
+    0 0 6cqw rgba(255, 240, 212, .34);
+}
+@keyframes mxFlash {
+  0%   { opacity: 0;  transform: translate(-50%, -50%) scale(.18); }
+  22%  { opacity: .95; transform: translate(-50%, -50%) scale(.62); }
+  100% { opacity: 0;  transform: translate(-50%, -50%) scale(1.85); }
+}
+
+/* 悬停时沿入口拱顶走一道极细的边光 */
+.portal__ring::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  opacity: 0;
+  background: linear-gradient(180deg,
+    rgba(255, 246, 226, .55) 0%,
+    rgba(255, 246, 226, .12) 22%,
+    transparent 46%);
+  -webkit-mask-image: linear-gradient(180deg, #000 0%, #000 34%, transparent 62%);
+          mask-image: linear-gradient(180deg, #000 0%, #000 34%, transparent 62%);
+  transition: opacity .6s var(--ease);
+}
+.portal:hover .portal__ring::after,
+.portal:focus-visible .portal__ring::after { opacity: .75; }
+
+/* ── 入场：极轻的浮现，只动 opacity ───────────────────────── */
+.plate__art,
+.orbitsvg { transition: opacity 1.5s cubic-bezier(.2, .8, .3, 1); }
+
+.mx-enter .plate__art,
+.mx-enter .orbitsvg { opacity: 0; }
+
+/* ── 暂停（离屏 / 后台 / 减少动态） ───────────────────────── */
+.mx-paused *,
+.mx-paused *::before,
+.mx-paused *::after { animation-play-state: paused !important; }
+
+html[data-motion="reduced"] .orb__facet, html[data-motion="reduced"] .orb__glint, html[data-motion="reduced"] .orb__spark, html[data-motion="reduced"] .orb__sheen, html[data-motion="reduced"] .mx-moon, html[data-motion="reduced"] .mx-moon--cool, html[data-motion="reduced"] .mx-haze, html[data-motion="reduced"] .mx-skyglow, html[data-motion="reduced"] .portal__flash{ animation: none !important; }
+html[data-motion="reduced"] .plate__art, html[data-motion="reduced"] .orbitsvg{ transition: none !important; }
+html[data-motion="reduced"] /* 减少动态时：轨道停在原位，只留一段静止的柔和高光，不做环绕 */
+  .orb__facet{ opacity: .14; }
+html[data-motion="reduced"] .orb__glint{ stroke-dashoffset: -34; opacity: .38; }
+html[data-motion="reduced"] .orb__glint--head{ opacity: .8; }
+html[data-motion="reduced"] .orb__glint--bloom{ opacity: .10; }
+html[data-motion="reduced"] .orb__glint--alt{ display: none; }
+html[data-motion="reduced"] .orb__spark{ display: none; }
+html[data-motion="reduced"] .mx-moon{ opacity: .17; }
+html[data-motion="reduced"] .mx-moon--drift{ display: none; }
+html[data-motion="reduced"] .mx-haze, html[data-motion="reduced"] .mx-skyglow{ opacity: .04; }
+
+/* ══ 用户主动选择「减少动态」 ═══════════════════════════════════════
+   与系统级 prefers-reduced-motion 同等处理：轨道停在原位，只留一段
+   静止的柔和高光；月亮与空气层保持静态光形。 */
+html[data-motion="reduced"] .orb__facet,
+html[data-motion="reduced"] .orb__glint,
+html[data-motion="reduced"] .orb__spark,
+html[data-motion="reduced"] .orb__sheen,
+html[data-motion="reduced"] .mx-moon,
+html[data-motion="reduced"] .mx-moon--cool,
+html[data-motion="reduced"] .mx-moon--drift,
+html[data-motion="reduced"] .mx-haze,
+html[data-motion="reduced"] .mx-skyglow { animation: none !important; }
+
+html[data-motion="reduced"] .orb__facet { opacity: .14; }
+html[data-motion="reduced"] .orb__glint { stroke-dashoffset: -34; opacity: .38; }
+html[data-motion="reduced"] .orb__glint--head { opacity: .8; }
+html[data-motion="reduced"] .orb__glint--bloom { opacity: .10; }
+html[data-motion="reduced"] .orb__glint--alt { display: none; }
+html[data-motion="reduced"] .orb__spark { display: none; }
+html[data-motion="reduced"] .plate__art,
+html[data-motion="reduced"] .orbitsvg { transition: none !important; }
+
+/* 手机端：小屏上光泽略收，避免过亮 */
+@media (max-width: 760px) {
+  .orb__glint { opacity: .34; }
+  .orb__glint--bloom { opacity: .12; }
+  .orb__glint--alt { opacity: .15; }
+  .orb__halo { opacity: .09; }
+}
+
+/* ── 与 hall.css 的移动端英雄裁切保持同一几何 ─────────────────
+   原图在 <=900px 时被裁成 left:-55.7% / width:212% / height:var(--hero)
+   并对 1672×941 做 cover（宽度受限），所以轨道层必须用同一盒子，
+   否则椭圆会与月亮错位。
+   ─────────────────────────────────────────────────────────── */
+@media (max-width: 900px) {
+  .orbitsvg {
+    left: -55.7%;
+    top: calc((var(--hero) - 119.3cqw) * 0.146);
+    right: auto;
+    bottom: auto;
+    width: 212%;
+    height: 119.3cqw;
+  }
+}
+
+/* ══ 与原画烘焙元素的像素级对位（仅 Demo 层）═══════════════════════
+   原画本身已经画了页头：月牙标 + 字标、五个导航词、头像照片与箭头。
+   DOM 这边是真实可交互的副本，两套东西一旦错位就会「重影」。
+
+   实测（1672×941，1:1 渲染）：
+     导航文字  DOM 比原画左 2px、上 3px   → 位移 +2px / +3px
+     头像      DOM 圆 44.3px、圆心 (1593, 46)，
+               原画圆 39px、圆心 (1576, 49.5)  → 偏右 17px、偏上 3.5px，
+               还盖住了原画的展开箭头
+   头像改为「透明热区」：图形交给原画里的照片本身，按钮只负责命中与
+   悬停光环，不再叠一个占位小人像。
+   ═══════════════════════════════════════════════════════════════ */
+/* 导航：原画的五个词本身就是设计好的排版，DOM 这一份只做「热区 + 交互反馈」，
+   文字不重复渲染就不会有第二种字重、也不会有任何重影。
+   悬停时给一道很淡的金色晕开与下划线，反馈仍然清楚。 */
+/* 仅在桌面端生效：手机端页头是另一套布局（grid + 隐藏 .nav），
+   原画的头像与导航也不在那个裁切范围里。 */
+@media (min-width: 901px) {
+  .nav__veil { display: none; }
+
+  .nav a {
+    color: transparent;
+    text-shadow: none;
+  }
+  .nav a::before {
+    content: "";
+    position: absolute;
+    inset: -.55cqw -.9cqw;
+    border-radius: .9cqw;
+    background: radial-gradient(60% 70% at 50% 55%, rgba(255, 240, 210, .30), transparent 72%);
+    opacity: 0;
+    transition: opacity .45s var(--ease);
+    pointer-events: none;
+  }
+  .nav a:hover { color: transparent; text-shadow: none; }
+  .nav a:hover::before,
+  .nav a:focus-visible::before { opacity: 1; }
+  .nav a.is-active { color: transparent; }
+
+  .avatar {
+    position: absolute;
+    left: 93.09cqw;                          /* 1556.5px */
+    top: 1.794cqw;                           /* 30px */
+    width: 2.332cqw;                         /* 39px */
+    height: 2.332cqw;
+    overflow: visible;
+    background: transparent;
+    box-shadow: 0 0 0 1px rgba(255, 246, 228, 0);
+  }
+  .avatar svg { opacity: 0; }
+  .avatar:hover,
+  .avatar:focus-visible {
+    transform: none;
+    box-shadow:
+      0 0 0 1px rgba(255, 246, 228, .78),
+      0 0 2.6cqw rgba(255, 238, 208, .38);
+  }
+}
+
+
+/* ══ 扫掠镀膜：让「环在转」一眼可辨 ═══════════════════════════════
+   晶体段与流动高光都只是细线上的变化，在 1672px 的构图里只有约 1% 的
+   像素在动，肉眼几乎看不出。真正能读出转动的是整条环的明暗分布绕着环
+   走 —— 像抛光的金属被一道光扫过。
+
+   用几条同路径、低透明度的长 dash 叠成一条「软边亮带」，再在对面叠一条
+   软边暗带（相位错开半圈）。它们与环体同向、同步，所以不是独立的光效，
+   而是环面本身在转的读数。每层透明度都只有 4–8%，叠起来是一条很淡的
+   渐变，不会变成一条生硬的白条。 */
+.orb__sheen {
+  fill: none;
+  stroke: #FFFFFF;
+  stroke-linecap: round;
+  stroke-width: 5.6;
+}
+.orb--b .orb__sheen { stroke-width: 4.0; }
+
+.orb__sheen--l1 { stroke-dasharray: 46 54; opacity: .062; }
+.orb__sheen--l2 { stroke-dasharray: 30 70; opacity: .076; }
+.orb__sheen--l3 { stroke-dasharray: 17 83; opacity: .090; }
+.orb__sheen--l4 { stroke-dasharray: 8  92; opacity: .105; }
+
+.orb__sheen[class*="--d"] { stroke: #241B3C; }
+.orb__sheen--d1 { stroke-dasharray: 46 54; opacity: .062; }
+.orb__sheen--d2 { stroke-dasharray: 30 70; opacity: .076; }
+.orb__sheen--d3 { stroke-dasharray: 17 83; opacity: .090; }
+
+.orb--a .orb__sheen { animation: orbFlowA 30s linear infinite; }
+.orb--b .orb__sheen { animation: orbFlowB 20s linear infinite; }
+/* 暗带永远在亮带的正对面：错开半个周长 */
+.orb--a .orb__sheen[class*="--d"] { animation-delay: -15s; }
+.orb--b .orb__sheen[class*="--d"] { animation-delay: -10s; }
+
+/* ══ 调色层收敛 ═══════════════════════════════════════════════════
+   原 hall.css 的 .plate__grade 在顶部压了 12% 的暗、底部 18%，
+   实测让画面顶部比原画暗 6.1%、底部暗 4.4%。这层暗角最初是为了
+   在亮天空上压住导航（当时导航是 DOM 文字，需要对比度）。
+   现在导航直接沿用原画的字，不再需要这层压暗，所以把它收敛到
+   只保留一点点画框感：顶部 −3%、底部 −2.5%，其余留给原画本身。
+   ═══════════════════════════════════════════════════════════════ */
+.plate__grade {
+  background:
+    radial-gradient(46% 30% at 50% 26%, rgba(255, 248, 236, .06), transparent 72%),
+    linear-gradient(180deg,
+      rgba(20, 14, 40, .055) 0%,
+      transparent 13%,
+      transparent 82%,
+      rgba(16, 11, 32, .085) 100%);
+}
+
+/* ===== hall-scene.css ===== */
+/* ══════════════════════════════════════════════════════════════════════
+   DIMENSION ANCHOR — 星轨大厅 · 环境与星盘层
+   ----------------------------------------------------------------------
+   这一层只放「光」和「空气」，不放任何新造的场景元素：
+
+     .scene__clouds--far / --near   远景两层云雾（方向相反、速度不同）
+     .scene__floor / __ripple       地面月光反射与偶发水波
+     .scene__pillar                 拱柱边缘掠过的月光
+     .scene__garden                 两侧花枝的呼吸光（不做形变，见验收说明）
+     .starplate                     中央浑天仪的星盘环、指示点、星核
+
+   所有层都是独立 DOM / SVG，原始背景图不参与任何变换。
+   动画只碰 transform / opacity。
+   ══════════════════════════════════════════════════════════════════════ */
+
+.scene {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+  overflow: hidden;
+}
+
+/* ══ 远景云雾 · 第一层（更远、更淡、向左） ══════════════════════════
+   只落在远景带（26%–62%），两端渐隐，中间绕开月亮 —— 云团中心分别
+   在 10% / 24% / 76% / 92% 的横向位置，月亮所在的 38%–62% 没有云。 */
+.scene__clouds {
+  position: absolute;
+  inset: 0;
+  mix-blend-mode: screen;
+  will-change: transform;
+}
+
+.scene__clouds--far {
+  opacity: .26;
+  filter: blur(20px);
+  background:
+    radial-gradient(30% 13% at 10% 44%, rgba(214, 204, 248, .55), transparent 72%),
+    radial-gradient(24% 10% at 23% 49%, rgba(255, 246, 236, .48), transparent 74%),
+    radial-gradient(30% 12% at 77% 45%, rgba(212, 202, 248, .52), transparent 72%),
+    radial-gradient(22% 9%  at 92% 50%, rgba(255, 248, 238, .44), transparent 74%);
+  -webkit-mask-image: linear-gradient(180deg,
+    transparent 24%, #000 36%, #000 52%, transparent 60%);
+          mask-image: linear-gradient(180deg,
+    transparent 24%, #000 36%, #000 52%, transparent 60%);
+  animation: cloudDriftL 58s ease-in-out infinite alternate;
+}
+
+/* ══ 第二层（更近、更大、向右） ══ */
+.scene__clouds--near {
+  opacity: .20;
+  filter: blur(13px);
+  background:
+    radial-gradient(24% 11% at 16% 55%, rgba(255, 248, 240, .50), transparent 72%),
+    radial-gradient(28% 12% at 33% 59%, rgba(226, 216, 252, .46), transparent 72%),
+    radial-gradient(26% 11% at 68% 57%, rgba(255, 248, 240, .44), transparent 72%),
+    radial-gradient(22% 10% at 86% 61%, rgba(226, 216, 252, .40), transparent 72%);
+  -webkit-mask-image: linear-gradient(180deg,
+    transparent 34%, #000 44%, #000 58%, transparent 64%);
+          mask-image: linear-gradient(180deg,
+    transparent 34%, #000 44%, #000 58%, transparent 64%);
+  animation: cloudDriftR 79s ease-in-out infinite alternate;
+}
+
+@keyframes cloudDriftL {
+  from { transform: translate3d(-2.1%, 0, 0); }
+  to   { transform: translate3d(1.9%, -.5%, 0); }
+}
+@keyframes cloudDriftR {
+  from { transform: translate3d(2.3%, .4%, 0); }
+  to   { transform: translate3d(-1.7%, -.3%, 0); }
+}
+
+/* ══ 地面反射 ══════════════════════════════════════════════════════
+   原始地面纹理完整保留，这里只叠一层加法光：中央最亮，向两侧铺开，
+   整体亮度以 19 秒为周期缓慢起伏，另有 22 秒的横向扫光。 */
+.scene__floor {
+  position: absolute;
+  inset: 0;
+  mix-blend-mode: screen;
+  opacity: .40;
+  background:
+    radial-gradient(30% 9% at 50% 93%, rgba(255, 251, 244, .46), transparent 72%),
+    radial-gradient(17% 6% at 33% 96%, rgba(226, 216, 255, .28), transparent 74%),
+    radial-gradient(17% 6% at 67% 96%, rgba(226, 216, 255, .28), transparent 74%);
+  filter: blur(9px);
+  -webkit-mask-image: linear-gradient(180deg, transparent 78%, #000 87%, #000 100%);
+          mask-image: linear-gradient(180deg, transparent 78%, #000 87%, #000 100%);
+  animation: floorBreathe 19s ease-in-out infinite;
+}
+
+.scene__floor::after {
+  content: "";
+  position: absolute;
+  left: -35%;
+  right: -35%;
+  top: 86%;
+  bottom: -8%;
+  background: linear-gradient(102deg,
+    transparent 8%, rgba(255, 252, 244, .30) 34%,
+    rgba(255, 248, 236, .16) 46%, transparent 62%);
+  filter: blur(22px);
+  animation: floorSweep 22s linear infinite;
+}
+
+@keyframes floorBreathe {
+  0%, 100% { opacity: .32; transform: translate3d(0, 0, 0); }
+  48%      { opacity: .46; transform: translate3d(0, -.35%, 0); }
+}
+@keyframes floorSweep {
+  0%   { transform: translate3d(-9%, 0, 0); opacity: .38; }
+  50%  { opacity: .75; }
+  100% { transform: translate3d(9%, 0, 0); opacity: .38; }
+}
+
+/* 偶发水波：只在反射层上出现，不扭曲建筑与入口（没有 filter 位移） */
+.scene__ripple {
+  position: absolute;
+  left: 50%;
+  top: 93.5%;
+  width: 46%;
+  height: 7%;
+  transform: translate(-50%, -50%) scale(.14);
+  border-radius: 50%;
+  border: 1px solid rgba(255, 252, 244, .58);
+  box-shadow: 0 0 18px rgba(226, 216, 255, .32);
+  opacity: 0;
+  will-change: transform, opacity;
+}
+.scene__ripple--2 { width: 34%; height: 5%; border-color: rgba(255, 248, 232, .32); }
+.scene__ripple.is-on { animation: rippleOut 5.6s cubic-bezier(.2, .68, .3, 1) 1 both; }
+.scene__ripple--2.is-on { animation-duration: 4.4s; animation-delay: .5s; }
+
+@keyframes rippleOut {
+  0%   { opacity: 0;   transform: translate(-50%, -50%) scale(.12); }
+  10%  { opacity: .78; }
+  55%  { opacity: .30; }
+  100% { opacity: 0;   transform: translate(-50%, -50%) scale(1.35); }
+}
+
+/* ══ 拱柱边缘的月光 ════════════════════════════════════════════════
+   一根 2–3px 宽的竖向柔光，从柱脚缓缓上移到柱顶，单次约 4 秒，
+   每根柱子错开 5–9 秒；34 秒一轮，不会连成灯带。 */
+.scene__pillar {
+  position: absolute;
+  top: 21%;
+  width: .19%;
+  height: 32%;
+  background: linear-gradient(180deg,
+    transparent 0%, rgba(255, 252, 244, .00) 18%,
+    rgba(255, 252, 244, .85) 46%, rgba(255, 246, 228, .55) 64%,
+    transparent 100%);
+  mix-blend-mode: screen;
+  filter: blur(1.3px);
+  opacity: 0;
+  will-change: transform, opacity;
+  animation: pillarSweep 34s cubic-bezier(.42, 0, .5, 1) infinite;
+}
+
+@keyframes pillarSweep {
+  0%, 63%  { opacity: 0;   transform: translate3d(0, 22%, 0); }
+  67%      { opacity: .55; }
+  72%      { opacity: .46; }
+  79%      { opacity: 0;   transform: translate3d(0, -16%, 0); }
+  100%     { opacity: 0;   transform: translate3d(0, -16%, 0); }
+}
+
+/* ══ 两侧花枝的呼吸光 ══════════════════════════════════════════════
+   说明：花枝与原画背景是同一张位图，没有独立 alpha 素材，无法在不留下
+   重影的前提下做形变。这里改为在花枝簇上叠一层极慢的月光呼吸，
+   让这一带「活」起来，同时不做任何几何变换（详见验收说明）。 */
+.scene__garden {
+  position: absolute;
+  top: 30%;
+  height: 52%;
+  width: 15%;
+  mix-blend-mode: screen;
+  opacity: .18;
+  background:
+    radial-gradient(46% 34% at 52% 38%, rgba(255, 250, 240, .95), transparent 72%),
+    radial-gradient(34% 26% at 40% 68%, rgba(240, 226, 255, .7), transparent 74%);
+  filter: blur(15px);
+  will-change: transform, opacity;
+  animation: gardenBreath 23s ease-in-out infinite;
+}
+.scene__garden--l { left: -3%; }
+.scene__garden--r { right: -3%; animation-duration: 29s; animation-delay: -11s; }
+
+@keyframes gardenBreath {
+  0%, 100% { opacity: .15;  transform: translate3d(0, 0, 0) scale(1); }
+  42%      { opacity: .30;  transform: translate3d(.3%, -.5%, 0) scale(1.015); }
+  70%      { opacity: .19;  transform: translate3d(-.2%, .3%, 0) scale(1.005); }
+}
+
+/* ══ 月 → 星盘的能量呼应 ════════════════════════════════════════════
+   一道极细的银白光线从月亮下缘垂到星盘，两侧有轻微辉光；
+   只有触发时才 opacity 上升，平时完全不可见。 */
+.scene__beam {
+  position: absolute;
+  left: 48.2%;
+  top: 31.5%;
+  width: 3.2%;
+  height: 17%;
+  opacity: 0;
+  background: radial-gradient(48% 60% at 50% 50%,
+    rgba(255, 252, 244, .85), rgba(226, 214, 255, .30) 46%, transparent 76%);
+  filter: blur(3px);
+  mix-blend-mode: screen;
+}
+.scene__beam::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: 4%;
+  bottom: 4%;
+  width: 1px;
+  transform: translateX(-50%);
+  background: linear-gradient(180deg,
+    transparent, rgba(255, 253, 248, .95) 22%, rgba(255, 253, 248, .7) 70%, transparent);
+  box-shadow: 0 0 8px rgba(255, 250, 238, .7);
+}
+.scene__beam.is-on { animation: beamPulse 8.4s cubic-bezier(.3, .1, .3, 1) both; }
+
+@keyframes beamPulse {
+  0%   { opacity: 0; }
+  16%  { opacity: .55; }
+  42%  { opacity: .85; }
+  62%  { opacity: .62; }
+  100% { opacity: 0; }
+}
+
+/* ══ 花瓣（前景，独立元素，飘出画面即销毁） ═══════════════════════ */
+.petals {
+  position: absolute;
+  inset: 0;
+  z-index: 9;
+  pointer-events: none;
+  overflow: hidden;
+}
+.petal {
+  position: absolute;
+  width: 9px;
+  height: 7px;
+  opacity: 0;
+  will-change: transform, opacity;
+  animation: petalFall var(--dur, 17s) cubic-bezier(.36, .12, .56, .86) forwards;
+}
+.petal svg { display: block; width: 100%; height: 100%; }
+
+@keyframes petalFall {
+  0%   { opacity: 0;   transform: translate3d(0, 0, 0) rotate(0deg); }
+  9%   { opacity: .82; }
+  46%  { opacity: .70; transform: translate3d(calc(var(--dx, 40px) * .62), calc(var(--dy, 260px) * .48), 0)
+                        rotate(calc(var(--rot, 200deg) * .45)); }
+  86%  { opacity: .40; }
+  100% { opacity: 0;   transform: translate3d(var(--dx, 40px), var(--dy, 260px), 0)
+                        rotate(var(--rot, 200deg)); }
+}
+
+/* ══ 中央星盘 ══════════════════════════════════════════════════════
+   中央浑天仪是原画的一部分，这里只补三层「机构在走」的矢量：
+     外环  贴在原画那圈水平环上，带刻度，64 秒一周
+     内环  绕过水晶球的一条子午环，带一段亮弧，88 秒反向一周
+     星核  球体内部的光，9.5 秒呼吸
+   另有一组指示点依次亮起，和一道偶尔沿环走动的细光。
+   ══════════════════════════════════════════════════════════════════ */
+.starplate {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 3;
+  pointer-events: none;
+  overflow: visible;
+}
+
+.sp__ring,
+.sp__arc,
+.sp__sweep { fill: none; stroke-linecap: round; }
+
+.sp__ring--ticks {
+  stroke: rgba(238, 230, 255, .62);
+  stroke-width: 1.1;
+  stroke-dasharray: .9 8.4;
+  opacity: .30;
+}
+.sp__ring--fine {
+  stroke: rgba(246, 240, 255, .55);
+  stroke-width: .8;
+  stroke-dasharray: 26 74;
+  opacity: .26;
+}
+.sp__arc {
+  stroke: url(#spArcGrad);
+  stroke-width: 2.4;
+  stroke-dasharray: 13 87;
+  opacity: .55;
+}
+.sp__sweep {
+  stroke: rgba(255, 252, 244, .85);
+  stroke-width: 1.2;
+  stroke-dasharray: 16 84;
+  opacity: 0;
+  animation: spSweep 26s linear infinite;
+}
+.sp__dot {
+  fill: #FFFAF0;
+  opacity: .12;
+  animation: spDot 9s ease-in-out infinite;
+}
+.sp__core {
+  opacity: .12;
+  animation: spCore 9.5s ease-in-out infinite;
+}
+
+.sp__outer { animation: spSpin 64s linear infinite; transform-origin: 0 0; }
+.sp__inner { animation: spSpinR 88s linear infinite; transform-origin: 0 0; }
+.sp__arcs  { animation: spSpin 88s linear infinite; transform-origin: 0 0; }
+
+@keyframes spSpin  { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
+@keyframes spSpinR { from { transform: rotate(0deg); } to { transform: rotate(-360deg); } }
+
+@keyframes spSweep {
+  0%   { stroke-dashoffset: 0;   opacity: 0; }
+  6%   { opacity: .30; }
+  30%  { opacity: .18; }
+  38%  { opacity: 0; }
+  100% { stroke-dashoffset: -100; opacity: 0; }
+}
+
+@keyframes spDot {
+  0%, 62%, 100% { opacity: .10; }
+  70%           { opacity: .85; }
+  78%           { opacity: .22; }
+}
+
+@keyframes spCore {
+  0%, 100% { opacity: .10; }
+  46%      { opacity: .20; }
+}
+
+/* 点击月亮 / 星盘呼应时的短促增亮 */
+.starplate.is-pulsing .sp__core { animation: spCoreTap 2.6s ease-out 1; }
+@keyframes spCoreTap {
+  0%   { opacity: .12; }
+  18%  { opacity: .42; }
+  52%  { opacity: .26; }
+  100% { opacity: .12; }
+}
+
+/* ══ 月亮点击热区 ══════════════════════════════════════════════════
+   单独一层 SVG，与轨道同一个 viewBox；所以桌面端与手机端的裁切盒不同、
+   月亮的屏幕坐标不同，热区也永远贴着月盘。填充透明、只负责命中；
+   悬停 / 聚焦时出现一圈极淡的银边。 */
+.moonhit {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 4;
+  pointer-events: none;
+  overflow: visible;
+}
+.moon-hit {
+  fill: transparent;
+  stroke: rgba(255, 248, 232, 0);
+  stroke-width: 1.2;
+  pointer-events: auto;
+  cursor: pointer;
+  transition: stroke .55s var(--ease);
+}
+.moon-hit:hover,
+.moon-hit:focus-visible { stroke: rgba(255, 248, 232, .34); }
+.moonhit:focus,
+.moonhit:focus-visible,
+.moon-hit:focus,
+.moon-hit:focus-visible { outline: none; }
+
+/* 点击时的月面脉冲（独立一层，不干扰原有呼吸） */
+.mx-moon--pulse {
+  position: absolute;
+  left: 49.28%;
+  top: 28.69%;
+  width: 23.56%;
+  aspect-ratio: 1;
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+  pointer-events: none;
+  z-index: 4;
+  mix-blend-mode: screen;
+  opacity: 0;
+  background: radial-gradient(circle at 50% 50%,
+    rgba(255, 253, 246, .90) 0%, rgba(236, 226, 255, .38) 46%, transparent 74%);
+}
+.plate.is-moon-tap .mx-moon--pulse { animation: moonTap 2.4s ease-out 1; }
+@keyframes moonTap {
+  0%   { opacity: 0; }
+  14%  { opacity: .34; }
+  46%  { opacity: .18; }
+  100% { opacity: 0; }
+}
+
+/* 点击月亮时，双轨道错开的一次呼吸：整层短促提亮，
+   不改变各自的自转速度（改 duration 会让动画跳帧）。 */
+.plate.is-moon-tap .orbitsvg { animation: orbitPulse 2.4s ease-out 1; }
+@keyframes orbitPulse {
+  0%   { filter: brightness(1); }
+  18%  { filter: brightness(1.28); }
+  46%  { filter: brightness(1.08); }
+  100% { filter: brightness(1); }
+}
+.plate.is-moon-tap .orb--b { animation: orbitLag 2.4s ease-out 1; }
+@keyframes orbitLag {
+  0%, 14% { opacity: .82; }
+  40%     { opacity: 1; }
+  100%    { opacity: 1; }
+}
+
+/* ══ 鼠标视差 ══════════════════════════════════════════════════════
+   用独立的 translate 属性叠在各自的 transform 动画之上，互不覆盖。
+   幅度：远景 2.6px、近景 5px、花枝光 7px、花瓣 3px。
+   原画本身不动 —— 月亮与五个入口在屏幕上坐标恒定，不产生晃动感。 */
+.scene__clouds--far   { translate: calc(var(--px, 0) * 2.6px) calc(var(--py, 0) * 1.8px); }
+.scene__clouds--near  { translate: calc(var(--px, 0) * 5px)   calc(var(--py, 0) * 3.2px); }
+.scene__garden        { translate: calc(var(--px, 0) * 7px)   calc(var(--py, 0) * 4px); }
+.petals               { translate: calc(var(--px, 0) * 3px)   calc(var(--py, 0) * 2px); }
+
+html[data-motion="reduced"] .scene__clouds,
+html[data-motion="reduced"] .scene__garden,
+html[data-motion="reduced"] .petals { translate: none !important; }
+
+/* ══ 动态档位 ══════════════════════════════════════════════════════
+   full    完整：全部动态
+   soft    柔和：云雾 / 地面 / 花瓣减慢，取消视差
+   reduced 减少：只保留静态光形与必要的状态反馈
+   ══════════════════════════════════════════════════════════════════ */
+html[data-motion="soft"] .scene__clouds--far   { animation-duration: 104s; }
+html[data-motion="soft"] .scene__clouds--near  { animation-duration: 132s; }
+html[data-motion="soft"] .scene__floor         { animation-duration: 34s; }
+html[data-motion="soft"] .scene__floor::after  { animation-duration: 40s; }
+html[data-motion="soft"] .scene__garden        { animation-duration: 40s; }
+html[data-motion="soft"] .sp__outer             { animation-duration: 106s; }
+html[data-motion="soft"] .sp__inner             { animation-duration: 148s; }
+html[data-motion="soft"] .scene__pillar        { animation-duration: 60s; }
+
+html[data-motion="reduced"] .scene__clouds,
+html[data-motion="reduced"] .scene__floor,
+html[data-motion="reduced"] .scene__floor::after,
+html[data-motion="reduced"] .scene__garden,
+html[data-motion="reduced"] .scene__pillar,
+html[data-motion="reduced"] .scene__beam,
+html[data-motion="reduced"] .sp__outer,
+html[data-motion="reduced"] .sp__inner,
+html[data-motion="reduced"] .sp__arcs,
+html[data-motion="reduced"] .sp__sweep,
+html[data-motion="reduced"] .sp__dot,
+html[data-motion="reduced"] .sp__core,
+html[data-motion="reduced"] .mx-moon--pulse {
+  animation: none !important;
+}
+
+html[data-motion="reduced"] .scene__pillar,
+html[data-motion="reduced"] .petals { display: none; }
+html[data-motion="reduced"] .scene__clouds { opacity: .13; }
+html[data-motion="reduced"] .sp__core { opacity: .16; }
+html[data-motion="reduced"] .sp__ring--ticks { opacity: .22; }
+
+/* 系统级减少动态：除非用户主动选了「完整动态」，否则按减少处理 */
+html:not([data-motion="full"]) .scene__clouds, html:not([data-motion="full"]) .scene__floor, html:not([data-motion="full"]) .scene__floor::after, html:not([data-motion="full"]) .scene__garden, html:not([data-motion="full"]) .scene__pillar, html:not([data-motion="full"]) .scene__beam, html:not([data-motion="full"]) .sp__outer, html:not([data-motion="full"]) .sp__inner, html:not([data-motion="full"]) .sp__arcs, html:not([data-motion="full"]) .sp__sweep, html:not([data-motion="full"]) .sp__dot, html:not([data-motion="full"]) .sp__core{ animation: none !important; }
+html:not([data-motion="full"]) .petals{ display: none; }
+
+/* ══ 手机端：按 hero 裁切盒重定位（与 .orbitsvg 同一几何） ═════════
+   手机上原图只露出上 2/3，月亮随之落在裁切盒里；星盘在裁切线以下，
+   因此整层隐藏，避免出现在错误的坐标上。 */
+@media (max-width: 900px) {
+  .starplate { display: none; }
+
+  /* 与 .orbitsvg 完全相同的裁切盒，否则月亮热区会与月盘错位 */
+  .moonhit {
+    left: -55.7%;
+    top: calc((var(--hero) - 119.3cqw) * 0.146);
+    right: auto;
+    bottom: auto;
+    width: 212%;
+    height: 119.3cqw;
+  }
+  .scene__floor,
+  .scene__floor::after { top: auto; height: var(--hero); }
+  .scene__pillar { display: none; }
+  .scene__beam { display: none; }
+  .scene__clouds--far,
+  .scene__clouds--near { inset: 0 0 auto; height: var(--hero); }
+  .petals { z-index: 3; }
+}
+
+/* ===== hall-portals.css ===== */
+/* ══════════════════════════════════════════════════════════════════════
+   DIMENSION ANCHOR — 五个空间入口的内部动态
+   ----------------------------------------------------------------------
+   入口里的画面是原画的一部分，不替换、不重绘。这一层只做两件事：
+
+     1. 在原有插画上叠「活起来」的光 —— 塔罗牌阵边缘的星图、信封边缘的
+        流光、小屋窗内的暖光与薄纱、书架上的书脊微光与翻页、罗盘旁的
+        流动星子。每个入口一套独立的节奏与配色倾向。
+     2. 点击时给每个入口不同的收束反馈（不是同一个动画换个颜色）。
+
+   所有元素都限制在入口自己的盒子里（overflow:hidden + border-radius
+   继承拱形），不遮挡铭牌文字，也不拦截点击（pointer-events:none）。
+   ══════════════════════════════════════════════════════════════════════ */
+
+.portal__scene {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  border-radius: inherit;
+  overflow: hidden;
+  pointer-events: none;
+  transition: filter .5s var(--ease), opacity .5s var(--ease);
+}
+
+/* ── 通用：柔光斑 ────────────────────────────────────────────── */
+.ps-glow {
+  position: absolute;
+  border-radius: 50%;
+  mix-blend-mode: screen;
+  pointer-events: none;
+}
+
+/* ══ P1 · 塔罗观测站 ══════════════════════════════════════════════
+   「极淡的旋转星图 + 偶尔浮现的一张牌」。星图用 SVG 画在牌阵背后，
+   转速极慢（110 秒一周），读起来像星象在挪而不是装饰在转。 */
+.ps-chart {
+  position: absolute;
+  left: 22%;
+  top: -1%;
+  width: 56%;
+  height: auto;
+  opacity: .44;
+  mix-blend-mode: screen;
+  animation: psChart 110s linear infinite;
+  transform-origin: 50% 50%;
+}
+.ps-chart circle,
+.ps-chart path,
+.ps-chart line { fill: none; stroke: #DCCDFF; stroke-width: 1; }
+.ps-chart .ps-chart__dots circle { fill: #FFF6E6; stroke: none; }
+/* 星图整体带一点辉光，否则在花哨的插画上完全看不见 */
+.ps-chart { filter: drop-shadow(0 0 3px rgba(214, 196, 255, .55)); }
+
+@keyframes psChart {
+  from { transform: rotate(0deg); }
+  to   { transform: rotate(360deg); }
+}
+
+/* 偶尔浮现的牌：只是一道描边，出现 4 秒左右就退回去 */
+.ps-card {
+  position: absolute;
+  left: 58%;
+  top: 9%;
+  width: 14%;
+  aspect-ratio: .62;
+  border-radius: 2px;
+  border: 1px solid rgba(232, 222, 255, .85);
+  box-shadow:
+    0 0 6px rgba(206, 186, 255, .55),
+    inset 0 0 10px rgba(206, 186, 255, .30);
+  opacity: 0;
+  transform: translateY(6%) rotate(11deg) scale(.94);
+  animation: psCard 44s cubic-bezier(.3, .1, .3, 1) infinite;
+}
+.ps-card::before {
+  content: "✦";
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  font-size: .62em;
+  color: rgba(255, 248, 236, .9);
+  text-shadow: 0 0 6px rgba(220, 200, 255, .9);
+}
+
+@keyframes psCard {
+  0%, 82%  { opacity: 0; transform: translateY(8%) rotate(11deg) scale(.92); }
+  88%      { opacity: .78; transform: translateY(0) rotate(11deg) scale(1); }
+  93%      { opacity: .58; }
+  99%, 100% { opacity: 0; transform: translateY(-6%) rotate(11deg) scale(1); }
+}
+
+/* 拱顶内侧一层很淡的银紫边光，缓慢明灭 */
+.ps-tarot__edge {
+  position: absolute;
+  left: 50%;
+  top: 0;
+  width: 118%;
+  height: 52%;
+  transform: translateX(-50%);
+  border-radius: 50%;
+  background: radial-gradient(50% 50% at 50% 0%,
+    rgba(198, 178, 255, .34), rgba(176, 154, 236, .10) 52%, transparent 74%);
+  mix-blend-mode: screen;
+  opacity: .5;
+  animation: psTarotEdge 26s ease-in-out infinite;
+}
+@keyframes psTarotEdge {
+  0%, 100% { opacity: .34; }
+  50%      { opacity: .62; }
+}
+
+/* ══ P2 · 星际通讯局 ══════════════════════════════════════════════
+   信封边缘的一道流光 + 封口微微掀起（一条细光抬起 7°，再落回）。 */
+.ps-mail__light {
+  position: absolute;
+  left: 38%;
+  top: 18.5%;
+  width: 24%;
+  height: 10%;
+  border-radius: 3px;
+  overflow: hidden;
+}
+.ps-mail__light::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 42%;
+  background: linear-gradient(100deg,
+    transparent, rgba(255, 252, 244, .92) 45%, transparent);
+  mix-blend-mode: screen;
+  filter: blur(1px);
+  animation: psMailSweep 19s cubic-bezier(.4, 0, .5, 1) infinite;
+}
+@keyframes psMailSweep {
+  0%, 74%   { transform: translateX(-120%); opacity: 0; }
+  78%       { opacity: .85; }
+  90%       { opacity: .6; }
+  96%, 100% { transform: translateX(280%); opacity: 0; }
+}
+
+/* 信封封口：一条贴着原画信封上缘的细光，缓慢抬起再落回 */
+.ps-mail__flap {
+  position: absolute;
+  left: 40.5%;
+  top: 19.4%;
+  width: 19%;
+  height: 1px;
+  transform-origin: 50% 100%;
+  background: linear-gradient(90deg,
+    transparent, rgba(255, 252, 244, .9) 22%, rgba(255, 248, 232, .95) 50%,
+    rgba(255, 252, 244, .9) 78%, transparent);
+  box-shadow: 0 0 6px rgba(255, 246, 226, .7);
+  opacity: .5;
+  animation: psMailFlap 26s cubic-bezier(.36, .1, .3, 1) infinite;
+}
+@keyframes psMailFlap {
+  0%, 58%  { transform: rotate(0deg) translateY(0); opacity: .35; }
+  66%      { transform: rotate(-7deg) translateY(-2%); opacity: .85; }
+  74%      { transform: rotate(-3deg) translateY(-1%); opacity: .55; }
+  84%, 100% { transform: rotate(0deg) translateY(0); opacity: .35; }
+}
+
+/* 通讯局特有的冷白偏青的一点点氛围光 */
+.ps-mail__air {
+  position: absolute;
+  left: 50%;
+  top: 8%;
+  width: 86%;
+  height: 40%;
+  transform: translateX(-50%);
+  background: radial-gradient(50% 50% at 50% 40%,
+    rgba(226, 236, 255, .26), transparent 72%);
+  mix-blend-mode: screen;
+  animation: psMailAir 23s ease-in-out infinite;
+}
+@keyframes psMailAir {
+  0%, 100% { opacity: .42; }
+  52%      { opacity: .72; }
+}
+
+/* 未读来信提示：极小的香槟金点，用户看过即可消（不常驻红点） */
+.ps-badge {
+  position: absolute;
+  left: 76%;
+  top: 6%;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: radial-gradient(circle, #FFF6E0 0%, #F0D9A8 48%, rgba(240, 217, 168, 0) 72%);
+  box-shadow: 0 0 8px rgba(255, 238, 200, .9);
+  opacity: 0;
+  transition: opacity .6s var(--ease);
+}
+.ps-badge.is-on { opacity: .95; animation: psBadge 4.6s ease-in-out infinite; }
+@keyframes psBadge {
+  0%, 100% { transform: scale(1); opacity: .85; }
+  50%      { transform: scale(1.28); opacity: 1; }
+}
+
+/* ══ P3 · 我们的小屋 ══════════════════════════════════════════════
+   全厅唯一偏暖的入口：窗内的香槟金灯光缓慢变化，门口两层薄纱轻摆。 */
+.ps-cottage__warm {
+  position: absolute;
+  left: 50%;
+  top: 19%;
+  width: 44%;
+  height: 30%;
+  transform: translate(-50%, -50%);
+  background: radial-gradient(50% 50% at 50% 55%,
+    rgba(255, 236, 198, .78), rgba(255, 220, 168, .30) 44%, transparent 72%);
+  mix-blend-mode: screen;
+  opacity: .42;
+  animation: psWarm 17s ease-in-out infinite;
+}
+@keyframes psWarm {
+  0%, 100% { opacity: .48; transform: translate(-50%, -50%) scale(.98); }
+  38%      { opacity: .74; transform: translate(-50%, -50%) scale(1.03); }
+  63%      { opacity: .56; transform: translate(-50%, -50%) scale(1); }
+  81%      { opacity: .78; transform: translate(-50%, -50%) scale(1.02); }
+}
+
+/* 薄纱 / 窗帘：两块极淡的竖向渐变，以顶部为轴轻摆 ±.8° */
+.ps-cottage__veil {
+  position: absolute;
+  top: 6%;
+  width: 9%;
+  height: 30%;
+  transform-origin: 50% 0;
+  background: linear-gradient(180deg,
+    rgba(255, 250, 238, .55), rgba(255, 244, 224, .22) 60%, transparent);
+  filter: blur(1.6px);
+  mix-blend-mode: screen;
+  opacity: .62;
+  animation: psVeil 14s ease-in-out infinite alternate;
+}
+.ps-cottage__veil--l { left: 36.5%; }
+.ps-cottage__veil--r { right: 36.5%; animation-duration: 17s; animation-delay: -5s; }
+@keyframes psVeil {
+  from { transform: rotate(-.9deg) translateX(-.4%); opacity: .48; }
+  to   { transform: rotate(1deg) translateX(.5%); opacity: .72; }
+}
+
+/* ══ P4 · 星轨档案馆 ══════════════════════════════════════════════
+   书脊依次短暂发亮（不同相位），偶尔一页纸轻轻翻动。 */
+.ps-book {
+  position: absolute;
+  width: 2.2%;
+  border-radius: 1px;
+  background: linear-gradient(180deg,
+    rgba(255, 250, 238, 0), rgba(255, 250, 238, .85) 30%,
+    rgba(255, 244, 224, .55) 72%, rgba(255, 250, 238, 0));
+  mix-blend-mode: screen;
+  filter: blur(.5px);
+  opacity: 0;
+  animation: psBook 21s ease-in-out infinite;
+}
+@keyframes psBook {
+  0%, 100% { opacity: 0; }
+  4%       { opacity: .85; }
+  8%       { opacity: .30; }
+  12%      { opacity: 0; }
+}
+
+/* 翻页：一张极薄的纸片，从中缝掀起 16°，再落下 */
+.ps-page {
+  position: absolute;
+  left: 52%;
+  top: 12.5%;
+  width: 11%;
+  height: 9%;
+  transform-origin: 0% 100%;
+  border-radius: 0 2px 2px 0;
+  background: linear-gradient(100deg,
+    rgba(255, 253, 246, .96), rgba(246, 238, 255, .72) 62%, rgba(255, 253, 246, .34));
+  box-shadow: 0 1px 6px rgba(24, 16, 44, .25);
+  opacity: 0;
+  animation: psPage 37s cubic-bezier(.4, .05, .3, 1) infinite;
+}
+@keyframes psPage {
+  0%, 78%   { opacity: 0; transform: rotate(0deg) skewY(0deg) scaleX(1); }
+  80%       { opacity: .85; transform: rotate(0deg) skewY(0deg) scaleX(1); }
+  86%       { opacity: .92; transform: rotate(-13deg) skewY(-6deg) scaleX(.94); }
+  92%       { opacity: .40; transform: rotate(-16deg) skewY(-8deg) scaleX(.9); }
+  96%, 100% { opacity: 0;   transform: rotate(-16deg) skewY(-8deg) scaleX(.9); }
+}
+
+/* ══ P5 · 每日探索 ══════════════════════════════════════════════
+   一颗小星在拱内缓慢绕行，身后留一道极短的光迹；每日主题更新时
+   （一天一次）拱沿会掠过一道柔和的光。 */
+.ps-star {
+  position: absolute;
+  left: 50%;
+  top: 26%;
+  width: 12px;
+  height: 12px;
+  margin: -6px 0 0 -6px;
+  color: #FFF8E8;
+  filter: drop-shadow(0 0 6px rgba(255, 244, 214, .9));
+  animation: psStarPath 46s linear infinite;
+}
+.ps-star svg { display: block; width: 100%; height: 100%; }
+
+@keyframes psStarPath {
+  0%   { transform: translate(-150%, -30%) scale(.8);  opacity: 0; }
+  8%   { opacity: .9; }
+  25%  { transform: translate(-40%, -110%) scale(1);  opacity: .8; }
+  50%  { transform: translate(150%, 20%) scale(.85); opacity: .95; }
+  75%  { transform: translate(30%, 130%) scale(.7);  opacity: .6; }
+  92%  { opacity: .2; }
+  100% { transform: translate(-150%, -30%) scale(.8); opacity: 0; }
+}
+
+/* 星迹：一条随时间延展又消失的细线，跟着星走，不新增粒子 */
+.ps-star__trail {
+  position: absolute;
+  left: 50%;
+  top: 26%;
+  width: 34%;
+  height: 22%;
+  margin-left: -17%;
+  margin-top: -11%;
+  border-radius: 50%;
+  border: 1px solid rgba(255, 246, 222, .22);
+  border-right-color: transparent;
+  border-bottom-color: transparent;
+  transform: rotate(-18deg);
+  opacity: .55;
+  animation: psTrail 46s linear infinite;
+}
+@keyframes psTrail {
+  0%, 100% { opacity: .12; transform: rotate(-18deg) scale(.9); }
+  40%      { opacity: .5;  transform: rotate(-8deg) scale(1.02); }
+  70%      { opacity: .3;  transform: rotate(4deg) scale(.98); }
+}
+
+/* 每日更新时拱沿的一次掠过（一天一次，由 JS 加类） */
+.portal__sweep {
+  position: absolute;
+  inset: -2% -6% -3%;
+  border-radius: 6cqw 6cqw 1.2cqw 1.2cqw;
+  pointer-events: none;
+  opacity: 0;
+  background: linear-gradient(180deg,
+    rgba(255, 246, 226, 0) 0%, rgba(255, 248, 232, .55) 46%, rgba(255, 246, 226, 0) 100%);
+  -webkit-mask-image: linear-gradient(180deg, #000 0%, #000 30%, transparent 62%);
+          mask-image: linear-gradient(180deg, #000 0%, #000 30%, transparent 62%);
+  mix-blend-mode: screen;
+}
+.portal.is-daily-new .portal__sweep { animation: psEdgeSweep 3.2s cubic-bezier(.3, .1, .3, 1) 1; }
+@keyframes psEdgeSweep {
+  0%   { opacity: 0; transform: translateX(-38%); }
+  30%  { opacity: .55; }
+  100% { opacity: 0; transform: translateX(38%); }
+}
+
+/* ══ 点击反馈：五个入口各不相同 ══════════════════════════════════
+   .portal__flash 由 JS 注入，这里按空间给不同的形状与落点。 */
+.portal[data-space="tarot"] .portal__flash {
+  left: 33%;
+  top: 25%;
+  width: 11%;
+  background:
+    radial-gradient(circle, rgba(255, 252, 246, .95) 0%, rgba(214, 190, 255, .60) 30%,
+                    rgba(180, 152, 246, .22) 56%, transparent 76%);
+}
+.portal[data-space="post"] .portal__flash {
+  left: 50%;
+  top: 24%;
+  width: 9%;
+  background:
+    radial-gradient(circle, rgba(255, 253, 246, .95) 0%, rgba(224, 232, 255, .55) 34%,
+                    rgba(206, 218, 255, .18) 58%, transparent 76%);
+}
+.portal[data-space="cottage"] .portal__flash {
+  left: 50%;
+  top: 21%;
+  width: 16%;
+  background:
+    radial-gradient(circle, rgba(255, 248, 230, .95) 0%, rgba(255, 226, 170, .58) 30%,
+                    rgba(246, 208, 160, .22) 56%, transparent 76%);
+}
+.portal[data-space="archive"] .portal__flash {
+  left: 50%;
+  top: 17%;
+  width: 10%;
+  background:
+    radial-gradient(circle, rgba(255, 253, 244, .95) 0%, rgba(238, 228, 255, .55) 32%,
+                    rgba(206, 190, 246, .20) 58%, transparent 76%);
+}
+.portal[data-space="daily"] .portal__flash {
+  left: 50%;
+  top: 28%;
+  width: 10%;
+  background:
+    radial-gradient(circle, rgba(255, 253, 244, 1) 0%, rgba(255, 240, 206, .62) 26%,
+                    rgba(226, 214, 255, .24) 54%, transparent 76%);
+}
+
+/* 各空间不同的扩散方向：塔罗是一枚旋转的星芒，通讯局是横向流光，
+   小屋是暖光团，档案馆是一次竖向翻页，每日探索是四角星爆。 */
+.portal[data-space="tarot"].is-charging .portal__flash { animation-name: fxTarot; }
+.portal[data-space="post"].is-charging .portal__flash { animation-name: fxPost; }
+.portal[data-space="cottage"].is-charging .portal__flash { animation-name: fxCottage; }
+.portal[data-space="archive"].is-charging .portal__flash { animation-name: fxArchive; }
+.portal[data-space="daily"].is-charging .portal__flash { animation-name: fxDaily; }
+
+@keyframes fxTarot {
+  0%   { opacity: 0; transform: translate(-50%, -50%) rotate(-24deg) scale(.2); }
+  26%  { opacity: .95; }
+  100% { opacity: 0; transform: translate(-50%, -50%) rotate(38deg) scale(2.3); }
+}
+@keyframes fxPost {
+  0%   { opacity: 0; transform: translate(-180%, -50%) scale(.4, .8); }
+  30%  { opacity: .9; }
+  100% { opacity: 0; transform: translate(180%, -50%) scale(1.4, .7); }
+}
+@keyframes fxCottage {
+  0%   { opacity: 0; transform: translate(-50%, -50%) scale(.3); }
+  34%  { opacity: .9; }
+  100% { opacity: 0; transform: translate(-50%, -50%) scale(2.6); }
+}
+@keyframes fxArchive {
+  0%   { opacity: 0; transform: translate(-50%, -140%) scale(.9, .4); }
+  40%  { opacity: .85; }
+  100% { opacity: 0; transform: translate(-50%, 120%) scale(1, 1.6); }
+}
+@keyframes fxDaily {
+  0%   { opacity: 0; transform: translate(-50%, -50%) scale(.2) rotate(0deg); }
+  30%  { opacity: 1; }
+  100% { opacity: 0; transform: translate(-50%, -50%) scale(2.1) rotate(45deg); }
+}
+
+/* 点击时入口内部短暂提亮 */
+.portal.is-charging .portal__scene { animation: psBright 900ms ease-out 1; }
+@keyframes psBright {
+  0%   { filter: brightness(1); }
+  22%  { filter: brightness(1.22); }
+  100% { filter: brightness(1); }
+}
+
+/* ══ 动态档位 ══════════════════════════════════════════════════════ */
+html[data-motion="soft"] .ps-chart        { animation-duration: 190s; }
+html[data-motion="soft"] .ps-star         { animation-duration: 78s; }
+html[data-motion="soft"] .ps-star__trail  { animation-duration: 78s; }
+html[data-motion="soft"] .ps-card         { animation-duration: 76s; }
+html[data-motion="soft"] .ps-page         { animation-duration: 64s; }
+
+html[data-motion="reduced"] .ps-chart,
+html[data-motion="reduced"] .ps-card,
+html[data-motion="reduced"] .ps-tarot__edge,
+html[data-motion="reduced"] .ps-mail__light::before,
+html[data-motion="reduced"] .ps-mail__flap,
+html[data-motion="reduced"] .ps-mail__air,
+html[data-motion="reduced"] .ps-cottage__warm,
+html[data-motion="reduced"] .ps-cottage__veil,
+html[data-motion="reduced"] .ps-book,
+html[data-motion="reduced"] .ps-page,
+html[data-motion="reduced"] .ps-star,
+html[data-motion="reduced"] .ps-star__trail,
+html[data-motion="reduced"] .ps-badge,
+html[data-motion="reduced"] .portal__sweep { animation: none !important; }
+
+html[data-motion="reduced"] .ps-card { opacity: .30; }
+html[data-motion="reduced"] .ps-star { opacity: .55; }
+html[data-motion="reduced"] .ps-page { opacity: 0; }
+
+html:not([data-motion="full"]) .ps-chart, html:not([data-motion="full"]) .ps-card, html:not([data-motion="full"]) .ps-tarot__edge, html:not([data-motion="full"]) .ps-mail__light::before, html:not([data-motion="full"]) .ps-mail__flap, html:not([data-motion="full"]) .ps-mail__air, html:not([data-motion="full"]) .ps-cottage__warm, html:not([data-motion="full"]) .ps-cottage__veil, html:not([data-motion="full"]) .ps-book, html:not([data-motion="full"]) .ps-page, html:not([data-motion="full"]) .ps-star, html:not([data-motion="full"]) .ps-star__trail, html:not([data-motion="full"]) .ps-badge{ animation: none !important; }
+
+/* ══ 手机端：卡片里插画只占上 54%，动态收在插画内 ══════════════════
+   手机上入口是一张卡片，拱门插画是卡片顶部的一条（::after，z-index 0），
+   所以这一层要抬到插画之上、铭牌之下。 */
+@media (max-width: 900px) {
+  .portal::after { z-index: 0; }
+  .portal::before { z-index: 2; }
+  .portal__scene { z-index: 1; }
+  .portal__label { z-index: 3; }
+
+  .ps-chart { left: 22%; top: 0; width: 56%; }
+  .ps-card { left: 60%; top: 6%; width: 11%; }
+  .ps-mail__light { left: 40%; top: 15%; width: 20%; height: 7%; }
+  .ps-mail__flap { left: 42%; top: 15.6%; width: 16%; }
+  /* 信笺在手机小卡里只会变成两块灰白噪点（原 bottom:12% 甚至掉进铭牌区），
+     直接收掉；桌面保留升起动画。信封主体（flap/light）仍保留。 */
+  .ps-mail__note,
+  .ps-mail__note--2 { display: none; }
+  .ps-cottage__warm { top: 14%; width: 40%; height: 22%; }
+  .ps-cottage__veil { top: 2%; height: 20%; }
+  .ps-page { top: 8%; height: 7%; }
+  .ps-star, .ps-star__trail { top: 18%; }
+  .portal__sweep { border-radius: 3vw; inset: 0; }
+}
+
+/* ===== hall-hidden.css ===== */
+/* ══════════════════════════════════════════════════════════════════════
+   DIMENSION ANCHOR — THE HIDDEN STAR · 隐藏星际讯息
+   ----------------------------------------------------------------------
+   一颗可以被发现的星、一张会展开的信笺、一条进档案馆的收藏。
+
+   视觉语言沿用大厅：珍珠白信纸、冰银细线、淡紫晕、香槟金按钮；
+   不使用系统弹窗、不使用大面积遮罩、不使用高频闪烁。
+   ══════════════════════════════════════════════════════════════════════ */
+
+/* ══ 星星的容器 ══════════════════════════════════════════════════════ */
+.star-field {
+  position: absolute;
+  inset: 0;
+  z-index: 8;
+  pointer-events: none;
+}
+
+/* ══ 隐藏星星 ══════════════════════════════════════════════════════
+   命中区 44×44（触屏可用），视觉只有中间 18–22px 的一颗小星。 */
+.hidden-star {
+  position: absolute;
+  width: 44px;
+  height: 44px;
+  margin: -22px 0 0 -22px;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+  pointer-events: auto;
+  -webkit-tap-highlight-color: transparent;
+  opacity: 0;
+  transform: scale(.72);
+  transition: opacity 1.15s cubic-bezier(.2, .8, .3, 1),
+              transform 1.15s cubic-bezier(.2, .8, .3, 1);
+}
+.hidden-star.is-in { opacity: 1; transform: none; }
+.hidden-star svg { display: block; width: 100%; height: 100%; overflow: visible; }
+.hidden-star:focus-visible { outline: none; }
+.hidden-star:focus-visible .hs__ring { opacity: .85; }
+
+.hs__aura {
+  fill: url(#hsAura);
+  opacity: .55;
+  animation: hsAura 6.4s ease-in-out infinite;
+}
+.hs__ring {
+  fill: none;
+  stroke: rgba(255, 248, 232, .55);
+  stroke-width: .8;
+  opacity: 0;
+  transform-origin: 50% 50%;
+}
+.hidden-star:hover .hs__ring { opacity: .55; }
+.hs__body { animation: hsWake 2.9s ease-in-out 2, hsIdle 9s ease-in-out 6.2s infinite; }
+.hs__core { animation: hsCore 4.6s ease-in-out infinite; }
+
+@keyframes hsAura {
+  0%, 100% { opacity: .40; transform: scale(.94); }
+  50%      { opacity: .68; transform: scale(1.04); }
+}
+@keyframes hsWake {
+  0%, 100% { opacity: .95; transform: scale(1); }
+  38%      { opacity: .34; transform: scale(.9); }
+  62%      { opacity: 1;   transform: scale(1.06); }
+}
+@keyframes hsIdle {
+  0%, 100% { opacity: .96; transform: scale(1); }
+  46%      { opacity: .78; transform: scale(.97); }
+}
+@keyframes hsCore {
+  0%, 100% { opacity: .9; }
+  50%      { opacity: 1; }
+}
+
+/* 点击后：一圈扩散光波 + 几道向内收拢的细光 */
+.star-wave {
+  position: absolute;
+  width: 46px;
+  height: 46px;
+  margin: -23px 0 0 -23px;
+  border-radius: 50%;
+  border: 1px solid rgba(255, 248, 226, .7);
+  box-shadow: 0 0 18px rgba(255, 240, 210, .45);
+  pointer-events: none;
+  opacity: 0;
+  animation: starWave 1.5s cubic-bezier(.2, .7, .3, 1) forwards;
+}
+.star-wave--2 { animation-delay: .18s; border-color: rgba(226, 214, 255, .6); }
+@keyframes starWave {
+  0%   { opacity: 0;  transform: scale(.25); }
+  18%  { opacity: .9; }
+  100% { opacity: 0;  transform: scale(6.4); }
+}
+
+.star-ray {
+  position: absolute;
+  width: 1px;
+  height: 22px;
+  margin: -11px 0 0 0;
+  background: linear-gradient(180deg, transparent, rgba(255, 250, 236, .95));
+  transform-origin: 50% 100%;
+  opacity: 0;
+  pointer-events: none;
+  animation: starRay 1.1s cubic-bezier(.4, .1, .3, 1) forwards;
+}
+@keyframes starRay {
+  0%   { opacity: 0;  transform: translateY(-26px) rotate(var(--a)) scaleY(.5); }
+  30%  { opacity: .9; }
+  100% { opacity: 0;  transform: translateY(0) rotate(var(--a)) scaleY(.2); }
+}
+
+/* ══ 信笺 ══════════════════════════════════════════════════════════
+   珍珠白半透明纸、极细金线、淡紫晕；展开用 clip-path 自上而下拉开，
+   像一页纸被摊开，而不是弹窗弹出。 */
+.star-letter {
+  position: fixed;
+  inset: 0;
+  z-index: 72;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+}
+.star-letter[hidden] { display: none; }
+
+.star-letter__scrim {
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(62% 58% at 50% 46%, rgba(24, 16, 44, .18), rgba(10, 7, 22, .58) 100%);
+  backdrop-filter: blur(4px) saturate(1.04);
+  opacity: 0;
+  transition: opacity .55s var(--ease);
+}
+.star-letter.is-open .star-letter__scrim { opacity: 1; }
+
+.star-letter__card {
+  position: relative;
+  width: min(430px, 88vw);
+  max-height: 84svh;
+  overflow: auto;
+  padding: 32px 30px 24px;
+  border-radius: 3px;
+  color: #322850;
+  background:
+    radial-gradient(120% 80% at 12% 0%, rgba(255, 254, 250, .97), transparent 58%),
+    radial-gradient(90% 70% at 100% 100%, rgba(224, 212, 246, .60), transparent 62%),
+    linear-gradient(158deg, #FDFBF5 0%, #F4EEF9 46%, #FBF6F2 100%);
+  box-shadow:
+    0 34px 90px -34px rgba(9, 5, 22, .82),
+    0 0 0 1px rgba(228, 210, 178, .55),
+    inset 0 1px 0 #FFFFFF;
+  clip-path: inset(0 0 100% 0);
+  opacity: 0;
+  transform: translateY(12px);
+  transition:
+    clip-path .78s cubic-bezier(.22, .84, .24, 1),
+    opacity .5s var(--ease) .06s,
+    transform .78s cubic-bezier(.22, .84, .24, 1);
+}
+.star-letter.is-open .star-letter__card {
+  clip-path: inset(0 0 0 0);
+  opacity: 1;
+  transform: none;
+}
+
+/* 内嵌一道极细的金线，像信纸的压边 */
+.star-letter__card::after {
+  content: "";
+  position: absolute;
+  inset: 7px;
+  border: 1px solid rgba(190, 162, 116, .22);
+  border-radius: 1px;
+  pointer-events: none;
+}
+
+.star-letter__x {
+  position: absolute;
+  top: 10px; right: 10px;
+  width: 32px; height: 32px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  color: rgba(74, 56, 106, .55);
+  transition: color .35s var(--ease), background .35s var(--ease);
+}
+.star-letter__x svg { width: 12px; height: 12px; }
+.star-letter__x:hover { color: #322850; background: rgba(120, 100, 150, .10); }
+
+.star-letter__kicker {
+  font-family: var(--sans);
+  font-size: 9px;
+  letter-spacing: .46em;
+  text-indent: .46em;
+  color: rgba(150, 124, 96, .85);
+}
+
+.star-letter__title {
+  margin-top: 12px;
+  font-family: var(--serif);
+  font-weight: 500;
+  font-size: 21px;
+  letter-spacing: .10em;
+  color: #2C2445;
+}
+
+.star-letter__meta {
+  margin-top: 8px;
+  font-size: 10px;
+  letter-spacing: .2em;
+  color: rgba(96, 78, 126, .62);
+}
+
+.star-letter__rule {
+  margin: 18px 0 16px;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, rgba(176, 150, 110, .55) 22%,
+    rgba(176, 150, 110, .55) 78%, transparent);
+}
+
+.star-letter__body {
+  font-family: var(--serif);
+  font-size: 16px;
+  line-height: 2.05;
+  letter-spacing: .035em;
+  color: #3A2F55;
+  text-wrap: pretty;
+}
+
+.star-letter__note {
+  margin-top: 14px;
+  font-size: 10.5px;
+  line-height: 1.7;
+  letter-spacing: .08em;
+  color: rgba(104, 86, 132, .62);
+}
+.star-letter__note:empty { display: none; }
+
+.star-letter__actions {
+  margin-top: 22px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 10px;
+}
+
+.sl-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 9px 18px;
+  border-radius: 999px;
+  border: 1px solid rgba(168, 140, 96, .45);
+  font-size: 11.5px;
+  letter-spacing: .18em;
+  text-indent: .18em;
+  color: #6A5330;
+  background: rgba(255, 252, 244, .55);
+  transition: all .42s var(--ease);
+}
+.sl-btn:hover,
+.sl-btn:focus-visible {
+  color: #2E2444;
+  background: linear-gradient(140deg, #FDF3DC, #E9D1A4 58%, #F7EAD0);
+  border-color: transparent;
+  box-shadow: 0 0 22px rgba(228, 202, 152, .5);
+}
+.sl-btn--gold {
+  color: #342748;
+  background: linear-gradient(140deg, #FBF1D9, #E7CE9F 62%, #F6E8C9);
+  border-color: transparent;
+  box-shadow: 0 6px 18px -10px rgba(140, 110, 60, .8);
+}
+.sl-btn--gold[disabled] {
+  color: rgba(90, 74, 52, .55);
+  background: rgba(255, 252, 244, .5);
+  box-shadow: none;
+  cursor: default;
+}
+.sl-btn[hidden] { display: none !important; }
+
+.sl-btn--ghost {
+  border-color: transparent;
+  background: none;
+  color: rgba(88, 70, 118, .68);
+}
+.sl-btn--ghost:hover { background: rgba(120, 100, 150, .10); box-shadow: none; }
+
+/* ══ 收藏成功的小反馈 ══════════════════════════════════════════════ */
+.hall-toast {
+  position: fixed;
+  left: 50%;
+  bottom: 9%;
+  z-index: 80;
+  transform: translate(-50%, 10px);
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 20px;
+  border-radius: 999px;
+  border: 1px solid rgba(240, 222, 190, .38);
+  background: linear-gradient(160deg, rgba(44, 34, 68, .88), rgba(26, 20, 44, .9));
+  color: #FAF2E4;
+  font-size: 11.5px;
+  letter-spacing: .16em;
+  box-shadow: 0 18px 40px -22px rgba(6, 3, 16, .9), inset 0 1px 0 rgba(255, 248, 232, .16);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity .5s var(--ease), transform .5s var(--ease);
+}
+.hall-toast.is-on { opacity: 1; transform: translate(-50%, 0); }
+.hall-toast::before {
+  content: "✦";
+  font-size: 10px;
+  color: #F3DCB0;
+  text-shadow: 0 0 10px rgba(255, 238, 200, .8);
+}
+
+/* ══ 档案馆入口的小提示（不是红点） ══════════════════════════════ */
+.portal__mark {
+  position: absolute;
+  left: 78%;
+  top: 5%;
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: radial-gradient(circle, #FFF8E6 0%, #EFD7A6 55%, rgba(239, 215, 166, 0) 74%);
+  box-shadow: 0 0 7px rgba(255, 240, 208, .85);
+  opacity: 0;
+  transition: opacity .6s var(--ease);
+  pointer-events: none;
+}
+.portal__mark.is-on { opacity: .9; animation: markPulse 5.2s ease-in-out infinite; }
+@keyframes markPulse {
+  0%, 100% { transform: scale(1); opacity: .78; }
+  50%      { transform: scale(1.35); opacity: 1; }
+}
+
+/* ══ 档案馆面板里的收藏列表 ══════════════════════════════════════ */
+.gate__shelf {
+  margin-top: 20px;
+  max-height: 30svh;
+  overflow-y: auto;
+  text-align: left;
+  padding-right: 6px;
+  -webkit-overflow-scrolling: touch;
+}
+.gate__shelf::-webkit-scrollbar { width: 3px; }
+.gate__shelf::-webkit-scrollbar-thumb { background: rgba(240, 222, 190, .28); border-radius: 3px; }
+
+.shelf-empty {
+  font-size: 11.5px;
+  line-height: 1.9;
+  letter-spacing: .1em;
+  text-align: center;
+  color: rgba(238, 226, 240, .45);
+}
+
+.shelf-item {
+  padding: 12px 0 11px;
+  border-top: 1px solid rgba(240, 222, 190, .13);
+}
+.shelf-item:first-child { border-top: 0; }
+.shelf-item__meta {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 9.5px;
+  letter-spacing: .18em;
+  color: rgba(240, 222, 190, .58);
+}
+.shelf-item__meta i { font-style: normal; opacity: .5; }
+.shelf-item__text {
+  margin-top: 6px;
+  font-family: var(--serif);
+  font-size: 13px;
+  line-height: 1.85;
+  letter-spacing: .02em;
+  color: rgba(248, 242, 250, .92);
+}
+.shelf-item__del {
+  margin-top: 6px;
+  font-size: 9.5px;
+  letter-spacing: .14em;
+  color: rgba(238, 226, 240, .32);
+  transition: color .35s var(--ease);
+}
+.shelf-item__del:hover { color: rgba(246, 226, 190, .8); }
+
+/* ══ 动态效果开关 ══════════════════════════════════════════════════
+   三个状态并排，默认很淡，指针靠近才清晰 —— 它是控制，不是装饰。 */
+.motion-switch {
+  position: absolute;
+  left: 3.2%;
+  bottom: 10.5%;
+  z-index: 8;
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 3px;
+  border-radius: 999px;
+  border: 1px solid rgba(240, 226, 196, .30);
+  background: rgba(38, 28, 58, .46);
+  backdrop-filter: blur(8px) saturate(1.05);
+  box-shadow: 0 6px 18px -12px rgba(10, 6, 24, .9), inset 0 1px 0 rgba(255, 248, 232, .10);
+  opacity: .68;
+  transition: opacity .45s var(--ease), border-color .45s var(--ease);
+}
+.motion-switch:hover,
+.motion-switch:focus-within { opacity: 1; border-color: rgba(240, 226, 196, .42); }
+
+.motion-switch button {
+  padding: .42cqw 1.05cqw;
+  border-radius: 999px;
+  font-size: .68cqw;
+  line-height: 1;
+  letter-spacing: .12em;
+  color: rgba(255, 250, 240, .74);
+  text-shadow: 0 1px 2px rgba(12, 8, 26, .55);
+  transition: color .35s var(--ease), background .35s var(--ease);
+}
+.motion-switch button:hover { color: rgba(255, 248, 232, .9); }
+.motion-switch button[aria-checked="true"] {
+  color: #2E2444;
+  background: linear-gradient(140deg, #FBF0D6, #E9D2A6 62%, #F7E9CB);
+  box-shadow: 0 0 14px rgba(240, 214, 168, .38);
+}
+
+/* ══ 手机端 ══════════════════════════════════════════════════════════ */
+@media (max-width: 900px) {
+  .star-field { position: fixed; inset: 0; z-index: 40; }
+  .hidden-star { width: 48px; height: 48px; margin: -24px 0 0 -24px; }
+  .star-letter__card { width: min(420px, 90vw); padding: 28px 22px 20px; }
+  .star-letter__body { font-size: 15.5px; line-height: 1.95; }
+  .sl-btn { padding: 10px 16px; font-size: 12px; }
+
+  .hall-toast { bottom: calc(env(safe-area-inset-bottom, 0px) + 22vw); font-size: 12px; }
+
+  /* 手机上放到首屏左上角：底部被任务栏和页脚装饰字占满了 */
+  .motion-switch {
+    position: fixed;
+    left: 4vw;
+    right: auto;
+    top: calc(env(safe-area-inset-top, 0px) + 10px);
+    bottom: auto;
+    padding: 2px;
+    z-index: 31;
+  }
+  .motion-switch button { padding: 2.2vw 3.2vw; font-size: 2.9vw; }
+}
+
+/* 减少动态：星星不闪，信笺不做拉开，只淡入 */
+html[data-motion="reduced"] .hs__body,
+html[data-motion="reduced"] .hs__aura,
+html[data-motion="reduced"] .hs__core,
+html[data-motion="reduced"] .portal__mark { animation: none !important; }
+html[data-motion="reduced"] .star-letter__card { transition: opacity .3s ease; clip-path: none; transform: none; }
+
+html:not([data-motion="full"]) .hs__body, html:not([data-motion="full"]) .hs__aura, html:not([data-motion="full"]) .hs__core, html:not([data-motion="full"]) .portal__mark{ animation: none !important; }
+html:not([data-motion="full"]) .star-letter__card{
+    transition: opacity .3s ease; clip-path: none; transform: none;
+  }
+
+/* ===== ambient.css ===== */
+/* ═══════════════════════════════════════════════════════════════
+   DIMENSION ANCHOR — 全站环境动效层（ambient.css）v2
+   原则：
+   · 底图永远是原始 JPG，绝对锐利；视频只做 screen 混合的光层，
+     并让光层自身缓慢呼吸漂移，画面永远是"活"的。
+   · 动的元素多且符合主题逻辑：信笺飘、灯只变色、城堡有光环、
+     月亮旁光纹在动而月亮本体不动、水面有倒影、空气有浮尘。
+   · 所有动画缓慢、错拍，遵守 prefers-reduced-motion 与
+     大厅的 html[data-motion] 开关。
+   ═══════════════════════════════════════════════════════════════ */
+
+/* ── 通用关键帧 ─────────────────────────────────────────────── */
+
+/* 全画面色相漂移：不对称、非匀速 */
+@keyframes ambHue {
+  0%   { filter: hue-rotate(0deg)   saturate(1);    }
+  14%  { filter: hue-rotate(7deg)   saturate(1.05); }
+  31%  { filter: hue-rotate(-6deg)  saturate(.97);  }
+  47%  { filter: hue-rotate(12deg)  saturate(1.09); }
+  63%  { filter: hue-rotate(3deg)   saturate(1.02); }
+  81%  { filter: hue-rotate(-10deg) saturate(.98);  }
+  100% { filter: hue-rotate(0deg)   saturate(1);    }
+}
+
+/* 光层视差呼吸：光场整体缓慢放大漂移，让"活气"肉眼可见 */
+@keyframes ambSwim {
+  0%   { transform: scale(1)    translate(0, 0); }
+  33%  { transform: scale(1.03) translate(-1.2%, .6%); }
+  66%  { transform: scale(1.05) translate(.8%, -1%); }
+  100% { transform: scale(1)    translate(0, 0); }
+}
+
+/* 轻浮动 */
+@keyframes ambFloat {
+  0%, 100% { transform: translateY(0); }
+  50%      { transform: translateY(-5px); }
+}
+@keyframes ambFloatSoft {
+  0%, 100% { transform: translateY(0); }
+  50%      { transform: translateY(-3px); }
+}
+
+/* 吊灯：只变色，绝不移动 */
+@keyframes ambLampColor {
+  0%, 100% { background: rgba(255, 216, 158, .92); box-shadow: 0 0 24px 9px rgba(255, 216, 158, .5); }
+  27%      { background: rgba(196, 226, 255, .92); box-shadow: 0 0 26px 10px rgba(196, 226, 255, .52); }
+  55%      { background: rgba(226, 205, 255, .95); box-shadow: 0 0 28px 11px rgba(226, 205, 255, .55); }
+  79%      { background: rgba(255, 233, 196, .92); box-shadow: 0 0 24px 9px rgba(255, 233, 196, .5); }
+}
+@keyframes ambLampHalo {
+  0%, 100% { opacity: .38; transform: scale(.92); }
+  50%      { opacity: .8;  transform: scale(1.1); }
+}
+
+/* 城堡光环：细环从城堡身后缓缓扩散、消隐，再由下一道接管 */
+@keyframes ambHaloRing {
+  0%   { transform: scale(.7); opacity: 0; }
+  20%  { opacity: .85; }
+  100% { transform: scale(1.28); opacity: 0; }
+}
+
+/* 月亮光纹：细弧线环从月盘边缘荡开；月盘本体不动 */
+@keyframes ambMoonWave {
+  0%   { transform: scale(.84); opacity: 0; }
+  28%  { opacity: .8; }
+  100% { transform: scale(1.34); opacity: 0; }
+}
+
+/* 月光光轮：围绕月亮的柔光扇面缓慢旋转 */
+@keyframes ambRaySpin {
+  from { transform: rotate(0deg); }
+  to   { transform: rotate(360deg); }
+}
+
+/* 信笺飘动：从下往上缓缓升起，带一点倾斜与摇晃 */
+@keyframes ambLetterRise {
+  0%   { transform: translate(0, 30%) rotate(-6deg);  opacity: 0; }
+  14%  { opacity: .85; }
+  55%  { transform: translate(8%, -58%) rotate(4deg); opacity: .7; }
+  86%  { opacity: .45; }
+  100% { transform: translate(16%, -155%) rotate(9deg); opacity: 0; }
+}
+
+/* 浮尘：整片星尘缓升 + 明灭 */
+@keyframes ambDustDrift {
+  from { background-position: 0 0; }
+  to   { background-position: 620px 480px; }
+}
+@keyframes ambDustTwinkle {
+  0%, 100% { opacity: .38; }
+  46%      { opacity: .85; }
+}
+
+/* 水面倒影微光 */
+@keyframes ambSheen {
+  0%, 100% { opacity: .1;  transform: translateX(-2%) scaleY(1); }
+  50%      { opacity: .4;  transform: translateX(2%)  scaleY(1.12); }
+}
+
+/* 星核脉动 */
+@keyframes ambCore {
+  0%, 100% { opacity: .3;  transform: scale(.9); }
+  50%      { opacity: .75; transform: scale(1.12); }
+}
+
+/* ── 视频光层：screen 混合 + 自身缓慢游动 ───────────────────── */
+.amb-light {
+  position: absolute;
+  inset: -3%;
+  width: 106%;
+  height: 106%;
+  object-fit: cover;
+  mix-blend-mode: screen;
+  opacity: .55;
+  pointer-events: none;
+  animation: ambHue 44s ease-in-out infinite, ambSwim 26s ease-in-out infinite;
+}
+
+/* ── 浮尘层：所有环境场景共享 ───────────────────────────────── */
+.amb-dust {
+  position: absolute;
+  inset: -12% 0;
+  pointer-events: none;
+  mix-blend-mode: screen;
+  background-image:
+    radial-gradient(2px 2px at 6% 22%,   rgba(255,250,235,.95), transparent 65%),
+    radial-gradient(1.5px 1.5px at 19% 64%, rgba(255,244,214,.85), transparent 65%),
+    radial-gradient(2.4px 2.4px at 31% 38%, rgba(238,228,255,.9), transparent 65%),
+    radial-gradient(1.3px 1.3px at 42% 78%, rgba(255,250,235,.8), transparent 65%),
+    radial-gradient(2px 2px at 55% 12%,  rgba(255,238,206,.9), transparent 65%),
+    radial-gradient(1.4px 1.4px at 63% 55%, rgba(226,214,255,.85), transparent 65%),
+    radial-gradient(2.2px 2.2px at 74% 30%, rgba(255,250,235,.95), transparent 65%),
+    radial-gradient(1.2px 1.2px at 82% 70%, rgba(255,244,214,.8), transparent 65%),
+    radial-gradient(2px 2px at 91% 44%,  rgba(238,228,255,.9), transparent 65%),
+    radial-gradient(1.5px 1.5px at 12% 88%, rgba(255,250,235,.75), transparent 65%),
+    radial-gradient(1.8px 1.8px at 48% 90%, rgba(255,238,206,.8), transparent 65%),
+    radial-gradient(1.4px 1.4px at 96% 12%, rgba(226,214,255,.85), transparent 65%);
+  background-size: 620px 480px;
+  background-repeat: repeat;
+  opacity: .55;
+  animation: ambDustDrift 90s linear infinite, ambDustTwinkle 8s ease-in-out infinite;
+}
+
+/* ── 大厅 · 星轨大厅 ─────────────────────────────────────────── */
+
+/* 底图锐利 JPG + 整幅色相漂移 */
+.plate__art { animation: artIn 1.6s var(--ease) both, ambHue 46s ease-in-out 1.6s infinite; }
+
+/* 视频光层：与底图同一构图，screen 只透出光，自身缓慢游动 */
+.plate__light {
+  position: absolute;
+  inset: -3%;
+  width: 106%;
+  height: 106%;
+  object-fit: fill;
+  mix-blend-mode: screen;
+  opacity: .5;
+  pointer-events: none;
+  animation: ambHue 44s ease-in-out infinite, ambSwim 30s ease-in-out infinite;
+}
+
+/* 吊灯：上层拱廊的垂灯，只变色不移动 */
+.scene__lamp {
+  position: absolute;
+  top: 6.2%;
+  width: .72%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: rgba(255, 216, 158, .92);
+  box-shadow: 0 0 24px 9px rgba(255, 216, 158, .5);
+  mix-blend-mode: screen;
+  animation: ambLampColor 13s ease-in-out infinite;
+}
+.scene__lamp::after {
+  content: "";
+  position: absolute;
+  inset: -380% -560%;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(255, 232, 196, .4), transparent 66%);
+  mix-blend-mode: screen;
+  animation: ambLampHalo 13s ease-in-out infinite;
+}
+
+/* 城堡光环：细环从城堡尖顶身后缓缓荡开（加亮加粗）
+   定位按「左/上边缘」计算：宽 20% 的环高约 35.5%（画幅 1672×941） */
+.scene__halo {
+  position: absolute;
+  left: 42%;
+  top: 18.5%;
+  width: 20%;
+  aspect-ratio: 2.6 / 1;
+  border: 2px solid rgba(238, 226, 255, .8);
+  border-radius: 50%;
+  box-shadow: 0 0 30px rgba(220, 198, 255, .55), 0 0 70px rgba(220, 198, 255, .25),
+              inset 0 0 26px rgba(220, 198, 255, .35);
+  mix-blend-mode: screen;
+  transform: scale(.7);
+  opacity: 0;
+  animation: ambHaloRing 9.5s ease-out infinite;
+}
+.scene__halo--2 { left: 37.8%; top: 18.2%; width: 24.5%; animation-delay: -3.2s; animation-duration: 11.5s; }
+.scene__halo--3 { left: 44.5%; top: 17.9%; width: 17%;  animation-delay: -6.4s; animation-duration: 13s; }
+
+/* 月亮光纹：细弧环从月盘边缘一圈圈荡开，月盘本体保持不动
+   月心 (49.3%, 28.7%)；宽 23.6% 的圆高约 41.9%，故上边缘 = 28.7 - 21 ≈ 7.7% */
+.scene__moonwave {
+  position: absolute;
+  left: 37.5%;
+  top: 7.7%;
+  width: 23.6%;
+  aspect-ratio: 1;
+  margin: 0;
+  border-radius: 50%;
+  border: 2.5px solid rgba(255, 250, 236, .75);
+  box-shadow: 0 0 30px rgba(255, 246, 226, .45), inset 0 0 26px rgba(255, 246, 226, .3);
+  mix-blend-mode: screen;
+  transform: scale(.84);
+  opacity: 0;
+  animation: ambMoonWave 8.5s ease-out infinite;
+}
+.scene__moonwave--2 { animation-delay: -2.8s; border-color: rgba(230, 218, 255, .7); }
+.scene__moonwave--3 { animation-delay: -5.6s; border-color: rgba(255, 238, 212, .65); }
+.scene__moonwave--4 { animation-delay: -8.4s; animation-duration: 10.5s; border-color: rgba(238, 228, 255, .6); }
+
+/* 月光光轮：围绕月亮的柔光扇面缓慢旋转（光在动，月不动） */
+.scene__moonrays {
+  position: absolute;
+  left: 26.3%;
+  top: -12.2%;
+  width: 46%;
+  aspect-ratio: 1;
+  background: repeating-conic-gradient(from 0deg,
+    rgba(255, 246, 224, .12) 0deg 7deg,
+    transparent 7deg 30deg);
+  -webkit-mask-image: radial-gradient(circle, rgba(0,0,0,.9) 26%, transparent 68%);
+  mask-image: radial-gradient(circle, rgba(0,0,0,.9) 26%, transparent 68%);
+  mix-blend-mode: screen;
+  opacity: .55;
+  pointer-events: none;
+  animation: ambRaySpin 110s linear infinite;
+}
+
+/* 水面倒影微光：地面镜面上一层缓慢呼吸的光带 */
+.scene__sheen {
+  position: absolute;
+  left: 18%;
+  right: 18%;
+  top: 71%;
+  height: 15%;
+  background:
+    radial-gradient(60% 100% at 50% 50%, rgba(255, 244, 224, .5), transparent 70%);
+  mix-blend-mode: screen;
+  opacity: .12;
+  pointer-events: none;
+  animation: ambSheen 11s ease-in-out infinite;
+}
+
+/* 信笺：通讯局入口里升起的小信封（加大加亮） */
+.ps-mail__note {
+  position: absolute;
+  left: 32%;
+  bottom: 12%;
+  width: 17%;
+  aspect-ratio: 4 / 3;
+  opacity: 0;
+  animation: ambLetterRise 10.5s ease-in-out infinite;
+  filter: drop-shadow(0 0 9px rgba(255, 244, 214, .8));
+}
+.ps-mail__note svg { display: block; width: 100%; height: 100%; }
+.ps-mail__note--2 { left: 54%; bottom: 7%; width: 13%; animation-delay: -4.6s; animation-duration: 12.5s; }
+
+/* 大厅界面元素：月相卡 / 主题卡 / 五入口一起轻轻呼吸 */
+.card--moon  { animation: uiIn 1.5s var(--ease) .8s both, ambFloat 12s ease-in-out 2.4s infinite; }
+.card--theme { animation: uiIn 1.5s var(--ease) .9s both, ambFloatSoft 14s ease-in-out 2.7s infinite; }
+.portal      { animation: ambFloatSoft 16s ease-in-out infinite; }
+.portal:nth-child(2) { animation-delay: -3.1s; }
+.portal:nth-child(3) { animation-delay: -6.2s; }
+.portal:nth-child(4) { animation-delay: -9.3s; }
+.portal:nth-child(5) { animation-delay: -12.4s; }
+
+/* ── 观测站 ─────────────────────────────────────────────────── */
+.stage__art { animation: ambHue 48s ease-in-out infinite; }
+.stage__light {
+  position: absolute;
+  inset: -3%;
+  width: 106%;
+  height: 106%;
+  object-fit: cover;
+  object-position: 50% 46%;
+  mix-blend-mode: screen;
+  opacity: .5;
+  pointer-events: none;
+  animation: ambHue 44s ease-in-out infinite, ambSwim 28s ease-in-out infinite;
+}
+/* 星核脉动：水晶星核的光缓缓呼吸（核心约在 (52%, 39%)） */
+.stage__core {
+  position: absolute;
+  left: 47.5%;
+  top: 36%;
+  width: 9%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(255, 240, 250, .75), rgba(214, 178, 255, .3) 46%, transparent 72%);
+  mix-blend-mode: screen;
+  pointer-events: none;
+  animation: ambCore 6.5s ease-in-out infinite;
+}
+/* 观测站拱廊下的水晶吊灯：只变色 */
+.stage__lamp {
+  position: absolute;
+  width: 1.3%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: rgba(240, 226, 255, .95);
+  box-shadow: 0 0 22px 8px rgba(240, 226, 255, .48);
+  mix-blend-mode: screen;
+  animation: ambLampColor 15s ease-in-out infinite;
+}
+.stage__lamp::after {
+  content: "";
+  position: absolute;
+  inset: -320% -440%;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(244, 232, 255, .42), transparent 64%);
+  mix-blend-mode: screen;
+  animation: ambLampHalo 15s ease-in-out infinite;
+}
+@media (min-width: 761px) {
+  .stage__lamp--1 { left: 20.6%; top: 14.6%; animation-delay: -2s; }
+  .stage__lamp--2 { left: 29%;   top: 25.4%; animation-delay: -6.5s; }
+  .stage__lamp--3 { left: 84.6%; top: 8.9%;  animation-delay: -4.2s; }
+  .stage__lamp--4 { left: 91%;   top: 21.2%; animation-delay: -9.8s; }
+}
+
+/* ── 连接仪式（reading） ─────────────────────────────────────── */
+.rd__ambient { animation: ambHue 50s ease-in-out infinite; }
+body.rd .pane { animation: ambFloatSoft 15s ease-in-out infinite; }
+
+/* ── 星际通讯局（post / incoming / outgoing） ────────────────── */
+.scene__img { animation: sceneDrift 36s ease-in-out infinite alternate, ambHue 46s ease-in-out infinite; }
+.scene__light {
+  position: absolute;
+  inset: -3%;
+  width: 106%;
+  height: 106%;
+  object-fit: cover;
+  mix-blend-mode: screen;
+  opacity: .55;
+  pointer-events: none;
+  animation: sceneDrift 36s ease-in-out infinite alternate,
+             ambHue 44s ease-in-out infinite, ambSwim 30s ease-in-out infinite;
+}
+/* 场景里飘动的信笺 */
+.amb-letter {
+  position: fixed;
+  width: clamp(30px, 3.8vw, 52px);
+  aspect-ratio: 4 / 3;
+  z-index: 0;
+  opacity: 0;
+  pointer-events: none;
+  animation: ambLetterRise 15s ease-in-out infinite;
+  filter: drop-shadow(0 0 12px rgba(255, 242, 210, .75));
+}
+.amb-letter svg { display: block; width: 100%; height: 100%; }
+.amb-letter--1 { left: 12%; top: 58%; }
+.amb-letter--2 { left: 74%; top: 46%; animation-delay: -5.3s; animation-duration: 18s; }
+.amb-letter--3 { left: 44%; top: 66%; width: clamp(22px, 2.8vw, 36px); animation-delay: -10.2s; animation-duration: 21s; }
+
+/* ── 解读结果（interpretation） ──────────────────────────────── */
+.itbg__img { animation: ambHue 48s ease-in-out infinite; }
+.itbg__light {
+  position: absolute;
+  inset: -3%;
+  width: 106%;
+  height: 106%;
+  object-fit: cover;
+  mix-blend-mode: screen;
+  opacity: .48;
+  pointer-events: none;
+  animation: ambHue 44s ease-in-out infinite, ambSwim 30s ease-in-out infinite;
+}
+body.it .panel { animation: ambFloatSoft 17s ease-in-out infinite; }
+
+/* ── 图鉴 / 牌库（tarot） ────────────────────────────────────── */
+.tamb {
+  position: fixed;
+  inset: 0;
+  z-index: -2;
+  overflow: hidden;
+  background: #0B0818;
+}
+.tamb video {
+  position: absolute;
+  inset: -3%;
+  width: 106%;
+  height: 106%;
+  object-fit: cover;
+  animation: ambHue 52s ease-in-out infinite, ambSwim 40s ease-in-out infinite;
+}
+.tamb::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(120% 70% at 50% 0%, rgba(11, 8, 24, .1), transparent 60%),
+    linear-gradient(180deg, rgba(11, 8, 24, .38), rgba(11, 8, 24, .12) 36%, rgba(11, 8, 24, .46) 78%, rgba(11, 8, 24, .9) 100%);
+}
+body.tarot .hero { animation: ambFloatSoft 18s ease-in-out infinite; }
+body.tarot .grid > * { animation: ambFloatSoft 14s ease-in-out infinite; }
+body.tarot .grid > *:nth-child(5n+1) { animation-delay: -1.8s; }
+body.tarot .grid > *:nth-child(5n+2) { animation-delay: -4.2s; }
+body.tarot .grid > *:nth-child(5n+3) { animation-delay: -7.1s; }
+body.tarot .grid > *:nth-child(5n+4) { animation-delay: -9.6s; }
+body.tarot .grid > *:nth-child(5n+5) { animation-delay: -12.3s; }
+
+/* ── 通用信封图形 ───────────────────────────────────────────── */
+.amb-env-body  { fill: rgba(255, 252, 242, .95); }
+.amb-env-line  { fill: none; stroke: rgba(214, 190, 255, .95); stroke-width: 1.2; }
+
+/* ── 降级：减少动态 ───────────────────────────────────────────
+   统一由站内开关（html[data-motion]）控制，不再跟随系统偏好硬关：
+   系统开"减少动态"时默认降到柔和（动效继续、幅度不变），
+   只有用户在开关里明确选"减少"才全部停下。 */
+html[data-motion="reduced"] .amb-light,
+html[data-motion="reduced"] .plate__light,
+html[data-motion="reduced"] .stage__light,
+html[data-motion="reduced"] .scene__light,
+html[data-motion="reduced"] .scene__lamp,
+html[data-motion="reduced"] .scene__halo,
+html[data-motion="reduced"] .scene__moonwave,
+html[data-motion="reduced"] .scene__moonrays,
+html[data-motion="reduced"] .scene__sheen,
+html[data-motion="reduced"] .ps-mail__note,
+html[data-motion="reduced"] .amb-letter,
+html[data-motion="reduced"] .amb-dust,
+html[data-motion="reduced"] .stage__core,
+html[data-motion="reduced"] .card--moon,
+html[data-motion="reduced"] .card--theme,
+html[data-motion="reduced"] .portal,
+html[data-motion="reduced"] .plate__art,
+html[data-motion="reduced"] .stage__art {
+  animation: none !important;
+}
+html[data-motion="reduced"] .scene__halo,
+html[data-motion="reduced"] .scene__moonwave,
+html[data-motion="reduced"] .scene__moonrays,
+html[data-motion="reduced"] .scene__sheen,
+html[data-motion="reduced"] .ps-mail__note,
+html[data-motion="reduced"] .amb-letter,
+html[data-motion="reduced"] .amb-dust,
+html[data-motion="reduced"] .stage__core { opacity: 0 !important; }
+
+/* ══════════════════════════════════════════════════════════════
+   流星雨 METEOR SHOWER
+   ------------------------------------------------------------------
+   全页覆盖层：fixed 铺满视口，pointer-events: none，永不挡点击。
+   每颗流星是一条拉长的光带 + 一个过曝的头；屏幕混合让它只在暗部
+   显形，落到明亮的宫殿墙上就自然消失，不会糊住画面。
+   参数（起点、飞行距离、时长、延迟）由 hall 的脚本随机写入。
+   ══════════════════════════════════════════════════════════════ */
+.meteor-field {
+  position: fixed;
+  inset: 0;
+  z-index: 24;
+  pointer-events: none;
+  overflow: hidden;
+  contain: strict;
+}
+
+.meteor {
+  position: absolute;
+  top: 0; left: 0;
+  height: var(--w, 1.4px);
+  width: var(--len, 130px);
+  border-radius: 999px;
+  transform-origin: 0 50%;
+  background: linear-gradient(90deg,
+    rgba(255, 255, 252, 0) 0%,
+    rgba(255, 253, 244, .14) 8%,
+    rgba(238, 226, 255, .52) 40%,
+    rgba(255, 252, 244, .92) 82%,
+    #FFFFFF 100%);
+  filter: drop-shadow(0 0 5px rgba(214, 198, 255, .55));
+  mix-blend-mode: screen;
+  opacity: 0;
+  will-change: transform, opacity;
+  animation: meteorFall var(--dur, 4.4s) cubic-bezier(.34, .08, .52, .98) var(--delay, 0s) infinite;
+}
+
+/* 头部的一点过曝 */
+.meteor::after {
+  content: "";
+  position: absolute;
+  right: -1px; top: 50%;
+  width: 3px; height: 3px;
+  margin-top: -1.5px;
+  border-radius: 50%;
+  background: #FFFFFF;
+  box-shadow:
+    0 0 4px 1px rgba(255, 255, 252, .95),
+    0 0 12px 3px rgba(206, 190, 255, .55);
+}
+
+/* 只在 0—46% 飞行，其余时间是这颗流星的安静期 */
+@keyframes meteorFall {
+  0% {
+    opacity: 0;
+    transform: translate3d(var(--x1, 0px), var(--y1, 0px), 0) rotate(-28deg) scaleX(.32);
+  }
+  5% { opacity: 1; }
+  34% { opacity: .92; }
+  46%, 100% {
+    opacity: 0;
+    transform: translate3d(var(--x2, 200px), var(--y2, 200px), 0) rotate(-28deg) scaleX(1);
+  }
+}
+
+/* 柔和档：流星减半、飞得慢一点 */
+html[data-motion="soft"] .meteor { animation-duration: calc(var(--dur, 4.4s) * 1.5); opacity: 0; }
+html[data-motion="soft"] .meteor--half { display: none; }
+
+/* 明确选择「减少」时，一颗都不出现 */
+html[data-motion="reduced"] .meteor-field { display: none; }
+
+/* ── 手机上冻结整屏原画的慢推镜 ────────────────────────────────
+   底图是整幅位图，4.5% 的连续缩放会让它每帧重采样，小数像素被量化成
+   1px 跳格，观感就是「图片一跳一跳」。手机端底图保持像素对齐，
+   动感交给 .scene__light 视频光层、浮尘与光环。
+   必须放在本文件末尾：ambient.css 在 post.css 之后加载，
+   否则会被上面那条 .scene__img 的 animation 覆盖。 */
+@media (max-width: 900px) {
+  .scene__img {
+    animation: none;
+    transform: none;
+    will-change: auto;
+  }
+}
+
+/* ── 全站合规导航（隐私 / 条款 / 未成年人）────────────────────
+   追加在各页 footer 内；颜色中性，深浅两种底都可辨。 */
+.da-legal {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 4px 0;
+  margin-top: 10px;
+  font-size: 11px;
+  letter-spacing: .04em;
+  opacity: .78;
+}
+.da-legal a {
+  color: inherit;
+  text-decoration: none;
+  padding: 2px 0;
+}
+.da-legal a + a::before {
+  content: "·";
+  display: inline-block;
+  margin: 0 9px;
+  opacity: .6;
+}
+.da-legal a:hover,
+.da-legal a:focus-visible { text-decoration: underline; opacity: 1; }
+
+/* ===== hall-premium.css ===== */
+/* ══════════════════════════════════════════════════════════════
+   DIMENSION ANCHOR — 星轨大厅 · 精品化视觉层（hall-premium.css）
+   ----------------------------------------------------------------
+   只动视觉，不动任何功能 / 路由 / 事件 / 数据：
+
+   1. 月环之门    同心鎏金双环 + 缓转刻度环 + 四方位宝石 + 品牌衬底
+   2. 品牌层次    月面文字带 multiply 衬底 + 门楣饰线（不重排版，无重影）
+   3. 宫殿入口    拱框金线 + 拱顶宝石 + 五空间专属色 + 英文名铭刻
+   4. 通透对比    收敛云雾、加深画框暗角、底图轻提饱和与对比
+   5. 铭牌玻璃    月相 / 今日主题的取样色补丁 → 深紫玻璃铭牌
+   6. 移动端      首屏加高、入口改「宫门」拱卡（真实空间原画）、间距重排
+   ══════════════════════════════════════════════════════════════ */
+
+/* ══ 1 · 月环之门 ══════════════════════════════════════════════ */
+.moongate {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 2;                    /* 与轨道同层、画在其前 → 轨道压在门环之上 */
+  pointer-events: none;
+  overflow: visible;
+}
+
+/* 幻想月盘：真实月面纹理 + 珍珠虹彩（生图素材，羽化边缘无缝融入） */
+.mg__moonimg {
+  filter: saturate(1.12) contrast(1.04) brightness(1.0);
+}
+
+/* 月心回辉：柔紫 screen 光，衔接月盘与原画天空 */
+.mg__glow {
+  mix-blend-mode: screen;
+  animation: mgGlow 11s ease-in-out infinite;
+}
+@keyframes mgGlow {
+  0%, 100% { opacity: .82; }
+  50%      { opacity: 1; }
+}
+
+/* 双轨道：银金两环交错，带柔光（后段/前段共用） */
+.mg__orbit--silver { filter: drop-shadow(0 0 3px rgba(226, 226, 248, .5)); }
+.mg__orbit--gold   { filter: drop-shadow(0 0 3px rgba(255, 226, 170, .45)); }
+
+/* 星核光芒：月心极弱的一点星火，8s 呼吸 */
+.mg__core {
+  mix-blend-mode: screen;
+  transform-box: view-box;
+  transform-origin: 824px 268px;
+  animation: mgCore 8s ease-in-out infinite;
+}
+@keyframes mgCore {
+  0%, 100% { opacity: .55; transform: scale(.94); }
+  50%      { opacity: 1;   transform: scale(1.06); }
+}
+
+/* 品牌文字：香槟金渐变金字（SVG text） */
+.mg__brand text {
+  font-family: var(--serif);
+  fill: url(#mgText);
+}
+.mb__name {
+  font-size: 38px;
+  font-weight: 500;
+}
+.mb__tag {
+  font-size: 12px;
+  opacity: .92;
+}
+.mb__cn text {
+  font-size: 23px;
+  letter-spacing: 4px;
+}
+.mb__cn line {
+  stroke: #D9C49A;
+  stroke-width: 1;
+  opacity: .6;
+}
+
+/* 门环：鎏金双环（带金属光感） */
+.mg__under {
+  fill: none;
+  stroke: #FFEFC9;
+  stroke-width: 6;
+  opacity: .2;
+}
+.mg__ring {
+  fill: none;
+  stroke: url(#mgGold);
+}
+.mg__ring--outer {
+  stroke-width: 2;
+  filter: drop-shadow(0 0 2.4px rgba(255, 236, 196, .5));
+}
+.mg__ring--inner { stroke: rgba(255, 246, 228, .62); stroke-width: .8; opacity: .72; }
+
+/* 抛光高光弧：短亮弧模拟金属镜面反射 */
+.mg__spec path {
+  fill: none;
+  stroke: #FFFBEA;
+  stroke-width: 1.7;
+  stroke-linecap: round;
+  opacity: .85;
+  filter: drop-shadow(0 0 2.2px rgba(255, 248, 224, .85));
+}
+
+/* 缓转刻度环：一圈细刻度在 160 秒里走完一周 —— 机构在走，门是活的 */
+.mg__turn {
+  transform-box: view-box;
+  transform-origin: 824px 270px;
+  animation: mgTurn 160s linear infinite;
+}
+@keyframes mgTurn {
+  from { transform: rotate(0deg); }
+  to   { transform: rotate(360deg); }
+}
+.mg__dash {
+  fill: none;
+  stroke: #F2DCA8;
+  stroke-width: 1.05;
+  stroke-dasharray: 1.6 9.4;
+  opacity: .55;
+}
+.mg__stud {
+  fill: #F6E7C4;
+  stroke: rgba(255, 252, 244, .8);
+  stroke-width: .7;
+  transform: rotate(45deg);
+  filter: drop-shadow(0 0 3px rgba(255, 238, 200, .75));
+}
+
+/* 门楣饰线 */
+.mg__crest line {
+  stroke: #F0D9A6;
+  stroke-width: .9;
+  opacity: .5;
+}
+.mg__crest circle { fill: #F0D9A6; opacity: .55; }
+.mg__crest-gem {
+  fill: #F8EBC8;
+  opacity: .85;
+  filter: drop-shadow(0 0 2.6px rgba(255, 238, 200, .7));
+}
+
+/* 与轨道 / 星盘同一套移动端几何（对齐 .plate__art 的裁切盒） */
+@media (max-width: 900px) {
+  .moongate {
+    left: -55.7%;
+    top: calc((var(--hero) - 119.3cqw) * 0.146);
+    right: auto;
+    bottom: auto;
+    width: 212%;
+    height: 119.3cqw;
+  }
+}
+
+/* ══ 2 · 通透与对比：整体校色 ═════════════════════════════════ */
+@media (min-width: 901px) {
+  /* 底图与光层轻提饱和：珍珠白更挺、雾紫更润（不再压亮度与生硬加对比） */
+  .plate__art,
+  .plate__light { filter: saturate(1.06) contrast(1.02) brightness(1.01); }
+
+  /* 光层严格回位：视频与底图逐像素对齐。
+     月面区不再完全挖空 —— 中心保留 45% 光量：既比原来亮、
+     又把 AI 重渲染的错位光晕压到不可见；顶部导航带同步淡出。 */
+  .plate__light {
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: fill;
+    animation: ambHue 44s ease-in-out infinite;
+    -webkit-mask-image:
+      radial-gradient(ellipse 17% 34% at 49% 30.5%, rgba(0, 0, 0, .45) 40%, rgba(0, 0, 0, .75) 74%, #000 100%),
+      linear-gradient(180deg, transparent 3.5%, #000 11%);
+    mask-image:
+      radial-gradient(ellipse 17% 34% at 49% 30.5%, rgba(0, 0, 0, .45) 40%, rgba(0, 0, 0, .75) 74%, #000 100%),
+      linear-gradient(180deg, transparent 3.5%, #000 11%);
+    -webkit-mask-composite: source-in;
+            mask-composite: intersect;
+  }
+
+  /* 画框暗角：左右两侧微沉 + 底部舞台聚光，纵深与通透并存 */
+  .plate__grade {
+    background:
+      radial-gradient(58% 42% at 50% 84%, rgba(255, 240, 214, .05), transparent 74%),
+      radial-gradient(118% 92% at 50% 42%, transparent 60%, rgba(18, 12, 36, .20) 100%),
+      linear-gradient(90deg, rgba(20, 14, 40, .13), transparent 9% 91%, rgba(20, 14, 40, .13)),
+      linear-gradient(180deg, rgba(20, 14, 40, .055), transparent 13% 81%, rgba(14, 10, 28, .13) 100%);
+  }
+
+  .hall__vignette {
+    background:
+      radial-gradient(120% 96% at 50% 46%, transparent 55%, rgba(12, 8, 26, .5) 100%);
+  }
+}
+
+/* 云雾收敛：月亮与拱廊更通透，不再被奶雾糊住 */
+.scene__clouds--far { opacity: .17; }
+.scene__clouds--near { opacity: .12; }
+
+/* 极缓的「镜头呼吸」：整块画板同缩，所有对位关系不变
+   —— 只在大屏保留。手机上整幅原画被 1.3% 的慢缩放反复重采样，
+   每一帧的小数像素会量化成 1px 跳格，看起来就是「图片一跳一跳」；
+   手机端改由视频光层、流星与云雾承担动感，画板保持像素对齐。 */
+.plate {
+  animation: plateBreath 34s ease-in-out infinite alternate;
+  /* 独立合成层：缩放交给 GPU 双线性插值，避免每帧重绘原图 */
+  will-change: transform;
+  backface-visibility: hidden;
+  transform: translateZ(0);
+}
+@keyframes plateBreath {
+  from { transform: translateZ(0) scale(1); }
+  50%  { transform: translateZ(0) scale(1.008); }
+  to   { transform: translateZ(0) scale(1.013); }
+}
+
+@media (max-width: 900px) {
+  .plate {
+    animation: none;
+    transform: none;
+    will-change: auto;
+  }
+}
+
+/* ══ 3 · 宫殿入口 ═════════════════════════════════════════════ */
+/* 五空间专属色：拱顶宝石、悬停辉光、门内景各自一个记忆点 */
+.portal[data-space="tarot"]   { --pa:#CDBAF4; --pg:rgba(206,186,255,.5); }
+.portal[data-space="post"]    { --pa:#F2DCA8; --pg:rgba(255,236,200,.5); }
+.portal[data-space="cottage"] { --pa:#F4C892; --pg:rgba(255,214,166,.5); }
+.portal[data-space="archive"] { --pa:#A9C9F2; --pg:rgba(190,214,255,.5); }
+.portal[data-space="daily"]   { --pa:#F6E9D2; --pg:rgba(255,244,224,.5); }
+
+/* 拱框：常驻鎏金渐变勾出「宫殿门洞」，悬停时点亮 */
+.portal__arch {
+  position: absolute;
+  inset: -1.5% -4% -2%;
+  border-radius: 6cqw 6cqw 1.2cqw 1.2cqw;
+  pointer-events: none;
+  z-index: 1;
+}
+/* 鎏金描边：border-box 金属渐变 + mask 只留环带 —— 抛光金属的光泽 */
+.portal__arch::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  padding: 1.4px;
+  background: linear-gradient(168deg,
+    rgba(255, 248, 226, .96) 0%,
+    rgba(226, 196, 142, .42) 20%,
+    rgba(255, 246, 220, .95) 44%,
+    rgba(206, 180, 140, .40) 63%,
+    rgba(255, 240, 206, .9) 84%,
+    rgba(214, 188, 150, .5) 100%) border-box;
+  -webkit-mask: linear-gradient(#000 0 0) padding-box, linear-gradient(#000 0 0);
+          mask: linear-gradient(#000 0 0) padding-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+          mask-composite: exclude;
+  filter: drop-shadow(0 0 1.6cqw rgba(255, 236, 200, .16));
+}
+/* 内缘受光：门洞上沿被月光照亮的一道窄高光 */
+.portal__arch::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  box-shadow:
+    inset 0 1.4px 1px rgba(255, 248, 230, .34),
+    inset 0 0 2.4cqw rgba(255, 240, 214, .07);
+  transition: box-shadow .55s var(--ease);
+}
+.portal:hover .portal__arch::after,
+.portal:focus-visible .portal__arch::after {
+  box-shadow:
+    inset 0 1.4px 1px rgba(255, 250, 236, .5),
+    inset 0 0 3cqw var(--pg);
+}
+.portal:hover .portal__arch::before,
+.portal:focus-visible .portal__arch::before {
+  background: linear-gradient(168deg,
+    rgba(255, 251, 236, 1) 0%,
+    rgba(240, 210, 156, .62) 20%,
+    rgba(255, 248, 226, .98) 44%,
+    rgba(220, 194, 152, .6) 63%,
+    rgba(255, 244, 214, .96) 84%,
+    rgba(226, 200, 162, .66) 100%) border-box;
+  filter: drop-shadow(0 0 2.4cqw rgba(255, 238, 204, .3));
+}
+
+/* 拱顶宝石：门楣正中一枚菱形宝石，五空间各呈其色 */
+.portal__key {
+  position: absolute;
+  left: 50%;
+  top: -.55cqw;
+  width: 1.12cqw;
+  height: 1.12cqw;
+  transform: translateX(-50%) rotate(45deg);
+  border-radius: .16cqw;
+  background: linear-gradient(140deg, #FFF8E6, var(--pa, #E9D2A6) 58%, #8E76B2);
+  box-shadow:
+    0 0 1.5cqw var(--pg),
+    inset 0 0 0 1px rgba(255, 250, 238, .4);
+  transition: box-shadow .55s var(--ease), transform .55s var(--ease);
+}
+.portal:hover .portal__key,
+.portal:focus-visible .portal__key {
+  transform: translateX(-50%) rotate(45deg) scale(1.14);
+  box-shadow:
+    0 0 2.4cqw var(--pg),
+    0 0 .7cqw rgba(255, 252, 244, .8),
+    inset 0 0 0 1px rgba(255, 250, 238, .55);
+}
+
+/* 门内景：悬停时一抹专属色的微光从门洞深处透出 */
+.portal__scene { transition: filter .5s var(--ease), opacity .5s var(--ease), box-shadow .55s var(--ease); }
+.portal:hover .portal__scene,
+.portal:focus-visible .portal__scene { box-shadow: inset 0 0 3.2cqw var(--pg); }
+
+/* 悬停浮起 */
+.portal:hover { transform: translateY(-.26cqw); }
+
+/* 英文名铭刻：空间气质的第一行小字 */
+.portal__en {
+  display: block;
+  font-style: normal;
+  font-family: var(--serif);
+  font-size: .58cqw;
+  line-height: 1;
+  letter-spacing: .3em;
+  text-indent: .3em;
+  color: rgba(244, 226, 190, .68);
+  text-shadow: 0 .05cqw .5cqw rgba(20, 14, 40, .6);
+  margin-bottom: .62cqw;
+}
+
+/* 铭牌文字对比微调 */
+.portal__label b { text-shadow: 0 .05cqw .12cqw rgba(22, 14, 38, .65), 0 .14cqw 1cqw rgba(16, 10, 30, .6); }
+
+/* ══ 4 · 月相 / 今日主题：取样色补丁 → 深紫玻璃铭牌 ═════════ */
+.lived::before {
+  background: linear-gradient(180deg, rgba(37, 28, 62, .78), rgba(25, 18, 46, .78));
+  border: 1px solid rgba(240, 222, 190, .30);
+  border-radius: .5cqw;
+  box-shadow:
+    0 .4cqw 1.5cqw rgba(8, 5, 20, .42),
+    inset 0 1px 0 rgba(255, 248, 232, .12);
+}
+.lived {
+  text-shadow: 0 .07cqw .55cqw rgba(10, 6, 22, .68);
+}
+.lived--theme::before {
+  width: 15.6cqw;
+  margin-left: -7.8cqw;
+  background: linear-gradient(180deg, rgba(42, 32, 68, .9), rgba(29, 21, 52, .9));
+  border: 1px solid rgba(240, 222, 190, .32);
+  border-radius: .4cqw;
+  -webkit-mask-image: none;
+          mask-image: none;
+  box-shadow:
+    0 .4cqw 1.5cqw rgba(8, 5, 20, .42),
+    inset 0 1px 0 rgba(255, 248, 232, .12);
+}
+
+/* 探索今日按钮的外圈：粉色的取样补丁退役，换成深紫柔光环，
+   让星轨玻璃水晶按钮从暗底里立起来 */
+.theme-go::before {
+  background: radial-gradient(ellipse 108% 150% at 50% 50%,
+    rgba(30, 22, 52, .72) 34%,
+    rgba(30, 22, 52, .5) 56%,
+    rgba(30, 22, 52, 0) 76%);
+}
+
+/* ══ 5 · 移动端：首屏、宫门入口与间距 ═══════════════════════ */
+@media (max-width: 900px) {
+  /* 手机端光层退场：拉伸光晕只会让首屏发糊，通透交给原画与动效层 */
+  .plate__light { display: none; }
+
+  /* 首屏加高：月环之门 + 品牌名一次读全 */
+  .plate { --hero: min(82vw, 56svh); }
+  .plate__art { object-position: 50% 13%; }
+
+  /* 底部过渡更柔：宫殿收进暗色，不生硬裁断 */
+  .plate__grade {
+    background: linear-gradient(180deg,
+      rgba(13, 9, 26, .14) 0,
+      rgba(13, 9, 26, .1) calc(var(--hero) * .2),
+      rgba(13, 9, 26, .18) calc(var(--hero) * .62),
+      rgba(13, 9, 26, .8) calc(var(--hero) * .92),
+      #0D0920 var(--hero),
+      #0D0920 100%);
+  }
+
+  .ui {
+    gap: 7.5vw;
+    padding: calc(var(--hero) - 17vw) 5vw calc(env(safe-area-inset-bottom, 0px) + 34vw);
+  }
+
+  /* ── 宫门入口：不再是矩形卡片，是五扇带原画的小宫门 ── */
+  .portals { gap: 4.6vw; }
+  .portal {
+    min-height: 56vw;
+    padding: 4.6vw 4.6vw 5vw;
+    border-radius: 50% 50% 4.4vw 4.4vw / 32% 32% 4.4vw 4.4vw;
+    border: 1.4px solid transparent;
+    background:
+      linear-gradient(180deg, rgba(48, 38, 78, .62), rgba(19, 13, 38, .92)) padding-box,
+      linear-gradient(168deg,
+        rgba(255, 248, 226, .9) 0%,
+        rgba(226, 196, 142, .4) 20%,
+        rgba(255, 246, 220, .9) 44%,
+        rgba(206, 180, 140, .38) 63%,
+        rgba(255, 240, 206, .86) 84%,
+        rgba(214, 188, 150, .48) 100%) border-box;
+    backdrop-filter: none;
+    box-shadow:
+      inset 0 1px 0 rgba(255, 250, 240, .16),
+      0 2.4vw 6vw rgba(6, 4, 16, .45);
+  }
+  .portal__ring { inset: 0; border-radius: inherit; }
+
+  /* 快速滑动时卡片四角闪出方块：mask + overflow 在 iOS 合成层不同步。
+     给卡片独立合成层并显式裁剪圆角，伪元素图片一起裁进圆角内。 */
+  .portal {
+    isolation: isolate;
+    -webkit-transform: translateZ(0);
+            transform: translateZ(0);
+    -webkit-backface-visibility: hidden;
+            backface-visibility: hidden;
+  }
+
+  /* 拱框与宝石在移动端同语言（鎏金渐变环带） */
+  .portal__arch { inset: 0; border-radius: inherit; }
+  .portal__arch::before {
+    padding: 1.2px;
+    background: linear-gradient(168deg,
+      rgba(255, 248, 226, .92) 0%,
+      rgba(226, 196, 142, .42) 20%,
+      rgba(255, 246, 220, .92) 44%,
+      rgba(206, 180, 140, .4) 63%,
+      rgba(255, 240, 206, .88) 84%,
+      rgba(214, 188, 150, .5) 100%) border-box;
+  }
+  .portal__arch::after {
+    box-shadow: inset 0 1.2px 1px rgba(255, 248, 230, .3);
+  }
+  /* 顶部菱形宝石在移动端会溢出卡片、被 overflow 裁成倒三角，
+     快速滑动时像「四个角飞出来」——直接收进卡片内并缩小，不再外露。 */
+  .portal__key { display: none; }
+
+  /* 每扇门用「该空间自己的原画」，不再是旧图模糊裁块 */
+  .portal::after {
+    height: 64%;
+    background-size: cover;
+    background-repeat: no-repeat;
+    opacity: .92;
+    -webkit-mask-image: linear-gradient(180deg, #000 34%, rgba(0, 0, 0, .4) 72%, transparent 100%);
+            mask-image: linear-gradient(180deg, #000 34%, rgba(0, 0, 0, .4) 72%, transparent 100%);
+  }
+  .portal[data-space="tarot"]::after {
+    background-image: url("../media/observatory-desktop.webp?v=20261128a");
+    background-position: 50% 36%;
+  }
+  .portal[data-space="post"]::after {
+    background-image: url("../media/post/portal-hall.webp?v=20261128a");
+    background-position: 50% 56%;
+  }
+  .portal[data-space="cottage"]::after {
+    background-image: url("../media/cottage/cottage-scene.webp?v=20261128a");
+    background-position: 50% 42%;
+  }
+  .portal[data-space="archive"]::after {
+    background-image: url("../media/ritual-hall.webp?v=20261128a");
+    background-position: 50% 40%;
+  }
+  .portal[data-space="daily"]::after {
+    background-image: url("../media/hall/moon-disc.webp?v=20261129g");
+    background-position: 50% 40%;
+  }
+  .portal::before {
+    height: 60%;
+    background: linear-gradient(180deg,
+      rgba(14, 10, 26, 0) 0%,
+      rgba(14, 10, 26, .5) 52%,
+      rgba(14, 10, 26, .9) 100%);
+  }
+
+  .portal__en { font-size: 2.35vw; letter-spacing: .26em; text-indent: .26em; margin-bottom: 1.2vw; }
+  .portal__label b { font-size: 4.6vw; margin-bottom: 1.4vw; }
+  .portal__label em { font-size: 3vw; }
+  .portal__go { width: 6.6vw; height: 6.6vw; margin-top: 2.2vw; }
+  .portal__go svg { width: 3.4vw; height: 3.4vw; }
+
+  /* 每日探索：通栏宫门 + 月心特写（只取月亮，不带烘焙文字带） */
+  .portal:last-child {
+    grid-column: span 2;
+    min-height: 34vw;
+    border-radius: 16vw 16vw 4.4vw 4.4vw / 9vw 9vw 4.4vw 4.4vw;
+  }
+  .portal:last-child .portal__arch { border-radius: inherit; }
+  .portal:last-child::after {
+    height: 78%;
+    background-size: auto 142%;
+    background-position: 49% 36%;
+    filter: saturate(1.18) contrast(1.08) brightness(1.18);
+  }
+  .portal:last-child .portal__label { justify-content: flex-end; }
+
+  /* 动态开关更收敛，不再压住月面 */
+  .motion-switch { opacity: .5; top: calc(env(safe-area-inset-top, 0px) + 8px); }
+  .motion-switch button { padding: 1.9vw 2.8vw; font-size: 2.7vw; }
+}
+
+/* 横屏移动端：保持宫门形制 */
+@media (max-width: 900px) and (orientation: landscape) {
+  .portal { min-height: 26vw; border-radius: 24vw 24vw 3vw 3vw / 15vw 15vw 3vw 3vw; }
+  .portal:last-child { min-height: 20vw; }
+}
+
+/* ══ 6 · 动态档位 ════════════════════════════════════════════ */
+html[data-motion="soft"] .mg__turn { animation-duration: 300s; }
+html[data-motion="soft"] .mg__core { animation-duration: 16s; }
+html[data-motion="reduced"] .mg__turn,
+html[data-motion="reduced"] .mg__core,
+html[data-motion="reduced"] .mg__glow,
+html[data-motion="reduced"] .plate { animation: none !important; }
+
+/* ══ 7 · 顶部导航：水晶长签（DOM 文字回到台前） ═══════════════ */
+@media (min-width: 901px) {
+  /* 原画里烘焙的五个词由一道柔影盖住，真正的字由长签承担 */
+  .nav__veil {
+    display: block;
+    inset: -1.5cqw -2.4cqw -1.3cqw;
+    border-radius: 2.2cqw;
+    background: radial-gradient(72% 190% at 50% 50%,
+      rgba(26, 16, 50, .70) 42%,
+      rgba(26, 16, 50, .36) 72%,
+      rgba(26, 16, 50, 0) 100%);
+    filter: blur(5px);
+  }
+  .nav a {
+    color: #FFF4E4 !important;
+    text-shadow: 0 1px .7cqw rgba(28, 13, 62, .7) !important;
+  }
+  .nav a.is-active { color: #FFF3D9 !important; }
+  .nav a:hover, .nav a:focus-visible { color: #FFFBF0 !important; }
+}
+
+/* ══ 移动端卡片滑动角块修复（20261128f）═════════════════════════════
+   快速滑动时顶部原画用 mask 渐隐，iOS 合成层偶发失效会露出直角方块；
+   改用父级圆角直接裁切，去掉伪元素自身的 mask，并把卡片提升为独立合成层。 */
+@media (max-width: 900px) {
+  .portal {
+    isolation: isolate;
+    -webkit-transform: translateZ(0);
+            transform: translateZ(0);
+    -webkit-backface-visibility: hidden;
+            backface-visibility: hidden;
+    overflow: hidden;
+  }
+  .portal::after {
+    border-radius: inherit !important;
+    -webkit-mask-image: none !important;
+            mask-image: none !important;
+  }
+}
+
+/* ===== typography.css ===== */
+/* ══════════════════════════════════════════════════════════════════════
+   DIMENSION ANCHOR — 全站文字视觉规范 / Typography System  v20261108e
+   ----------------------------------------------------------------------
+   只处理文字视觉：字号、颜色、字重、行高、字体、段落间距、背景对比度。
+   不改动任何功能与业务逻辑；星空生图、外框、牌面、动效全部保留。
+   · 浅色纸面（解读 / 羊皮纸档案卡）→ 正文 #51465F，重点 #49345F
+   · 深色星空区（导航 / 封面 / 深紫弹窗）→ 珍珠白 #FBF7FF + 月银雾紫
+   ══════════════════════════════════════════════════════════════════════ */
+
+:root {
+  --da-ink:        #51465F;  /* 正文 · 深紫灰 */
+  --da-ink-strong: #49345F;  /* 重要内容 · 深紫 */
+  --da-ink-soft:   #62556F;  /* 辅助文字 · 浅底上仍清晰 */
+  --da-gold:       #8A6733;  /* 香槟金 · 浅底可读版 */
+  --da-on-dark:    #FBF7FF;  /* 深底正文 · 珍珠白 */
+  --da-on-dark-2:  #E9DFF6;  /* 深底辅助 · 月银雾紫 */
+  --da-gold-light: #F0D9A8;  /* 香槟金 · 深底版 */
+
+  --da-paper:      #FCFAF7;
+  --da-paper-2:    #F3ECF6;
+  --da-line:       rgba(73, 52, 95, .18);
+  --da-gold-line:  rgba(190, 154, 96, .42);
+
+  --da-sans: "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei",
+             "Noto Sans CJK SC", "Source Han Sans SC", -apple-system,
+             BlinkMacSystemFont, "Helvetica Neue", sans-serif;
+  --da-serif: "Songti SC", "STSong", "Noto Serif CJK SC",
+              "Source Han Serif SC", "SimSun", Georgia, serif;
+
+  --da-body: 18px;
+  --da-lh: 1.8;
+}
+
+html { -webkit-text-size-adjust: 100%; }
+body {
+  font-family: var(--da-sans);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  text-rendering: optimizeLegibility;
+  line-height: var(--da-lh);
+}
+
+/* ══ 1. 全局正文基线：18px / 1.8 / 清晰中文字体 / 防 iOS 自动缩放 ══ */
+body p, body li, body dd, body dt, body blockquote, body label,
+body textarea,
+body input:not([type="range"]):not([type="checkbox"]):not([type="radio"]) {
+  font-family: var(--da-sans);
+  font-size: var(--da-body) !important;
+  line-height: var(--da-lh) !important;
+  font-weight: 400;
+  letter-spacing: .012em;
+}
+body input:not([type="range"]), body textarea { min-height: 44px; }
+
+/* 合理行长：长文区域大约 32–36 个汉字一行 */
+.rbody .hero, .arp, .drawer__panel, .letter__body { max-width: 40em; }
+
+/* ══ 2. 辅助文字：不低于 14px，字重 500，行高 1.8 ═══════════════════ */
+.panel__kicker, .daily__kicker, .daily__date, .daily__en,
+.daily__moon, .daily__two div, .daily__streak, .dcard__hint,
+.mode__en, .mode__go, .stage__foot-note, .minor__item, .tbtn,
+.crumb, .crumb a, .pill, .stat, .src, .tab, .act, .act__ic,
+.cell__cn, .cell__en, .lp-sub,
+.hero__t i, .hero .kv em, .hero .kv span, .hero .note,
+.hero .li2 b, .hero .chips span, .row__ch, .tail__cap,
+.ask__src, .ask__x, .ask__send, .ask__note, .ask__supp,
+.th__who, .th__tag, .th__supp b, .th__supp b span,
+.m-sub, .m-chips span, .m-sec h4, .toast,
+.field__label, .field__hint, .path__go,
+.fan__hint, .statusbar__pill, .chip__n, .hd__kicker, .steps,
+.slots__n, .guide__meta,
+.rl-kicker, .rl-top__name, .rl-entry__sub, .rl-char__sub, .rl-char__go,
+.rl-cta__d, .rl-entry__note, .rl-jcard__tag, .rl-judge__hint,
+.rl-msg__time, .rl-jbtn b, .rl-jbtn span, .rl-name__d,
+.rl-chat__state, .rl-chat__err, .rl-info h3, .rl-info .rl-info__k,
+.rl-info .rl-info__go, .rl-toast,
+.ar-kicker, .ar-top__name, .ar-locked__d, .ar-lockbar, .ar-btn,
+.ar-wall-of__sub, .ar-card__kind, .ar-card__rel, .ar-card__sec,
+.ar-card__times, .ar-card__go, .ar-foot, .ar-toast,
+.arp__kind, .arp__sec, .arp__sec b,
+.hero__kicker, .chip, .dhead__num, .dhead__kw, .dsec__t,
+.drev h4, .backs__k, .backs__n, .backs__c, .foot,
+.nav__links a, .daily__dl dt, .obs-foot {
+  font-size: 14px !important;
+  line-height: 1.8 !important;
+  font-weight: 500 !important;
+}
+
+/* 说明性长文（不是装饰标签）保持 18px 正文字号 */
+.panel__desc, .mode__desc, .daily__line, .daily__keys li,
+.hero ul li, .hero .kv div, .hero .li2 span, .m-sec p, .m-pos,
+.empty__d, .ask__hint, .arp__txt, .arp__quote, .arp__li,
+.dbox p, .drev p, .rl-lede, .rl-entry__note, .rl-info .rl-info__v,
+.ar-lede, .ar-locked__d, .ar-card__trait, .ar-card__quotes li,
+.gate__desc, .sp-head__lede, .hd__desc, .rc__d, .path__d,
+.spread-card__d, .ready__d, .backs__d, .daily__full p,
+.daily__dl dd, .hall-strip__text, .daily-card__sub {
+  font-size: var(--da-body) !important;
+  font-weight: 400 !important;
+  line-height: var(--da-lh) !important;
+  letter-spacing: .012em;
+}
+
+/* ══ 3. 标题层级：主标题 26–30 / 章节 21–23 / 二级 18–20 ═════════════ */
+body h1, .panel__title, .daily__title, .rl-title, .ar-title,
+.gate__title, .hd__title, .stitle__h {
+  font-size: clamp(26px, 3vw, 30px) !important;
+  line-height: 1.45 !important;
+  font-weight: 600 !important;
+}
+body h2, body h3,
+.hero__t, .row__t, .ask__t, .daily__name, .mode__name,
+.rl-judge__title, .rl-name__t, .rl-chat__meta b,
+.ar-locked__t, .ar-card__name, .arp__name, .m-title, .empty__t,
+.rc__t, .path__t, .spread-card__t, .ready__t, .guide__name,
+.dhead__en, .lp-t {
+  font-size: clamp(21px, 2.2vw, 23px) !important;
+  line-height: 1.5 !important;
+  font-weight: 600 !important;
+}
+body h4,
+.hero .h, .m-sec h4, .hero .li2 b, .dsec__t,
+.ar-wall-of__sub, .rl-char__name, .rl-cta__t {
+  font-size: clamp(18px, 1.9vw, 20px) !important;
+  line-height: 1.6 !important;
+  font-weight: 600 !important;
+}
+body h1, body h2, body h3, body h4,
+.hero__t, .row__t, .ask__t, .daily__name, .mode__name,
+.rl-title, .ar-title, .m-title, .empty__t, .tail__cap {
+  font-family: var(--da-serif);
+}
+
+/* ══ 4. 深色星空区：保留品牌配色，但把低对比浅灰提亮 ═══════════════ */
+.panel { --ink: #FBF7FF; --ink-2: #E9DFF6; --ink-3: #D2C2EA; }
+body.rl {
+  --rl-ink: #FBF7FF; --rl-ink-2: #E9DFF6; --rl-ink-3: #D2C2EA;
+  --rl-gold: #F0D9A8; --rl-gold-2: #DCC094;
+}
+body.ar {
+  --ar-ink: #FBF7FF; --ar-ink-2: #E9DFF6; --ar-ink-3: #D2C2EA;
+  --ar-gold: #F0D9A8; --ar-gold-2: #DCC094;
+}
+
+/* 深色区里原本半透明的小字，改为不透明的珍珠白 / 月银 */
+.panel__desc, .mode__desc, .mode__en, .daily__line.is-muted,
+.daily__en, .daily__keys li, .daily__streak, .dcard__hint,
+.daily__moon, .daily__two div, .daily__more, .daily__link,
+.daily__full p, .daily__dl dt, .daily__dl dd,
+.minor__item, .stage__foot-note, .obs-foot,
+.rl-lede, .rl-kicker, .rl-entry__sub, .rl-char__sub, .rl-char__go,
+.rl-cta__d, .rl-entry__note, .rl-judge__hint, .rl-msg__time,
+.rl-jbtn span, .rl-name__d, .rl-chat__state, .rl-chat__err,
+.rl-info .rl-info__v,
+.ar-lede, .ar-kicker, .ar-locked__d, .ar-wall-of__sub,
+.ar-foot, .arp__txt, .arp__quote, .arp__li,
+.gate__desc, .sp-head__lede, .hd__desc, .rc__d, .path__d,
+.spread-card__d, .ready__d, .guide__meta, .backs__d,
+.dbox p, .drev p, .dsec__t, .drev h4, .hall-strip__text,
+.daily-card__sub, .field__hint, .fan__hint {
+  color: var(--da-on-dark) !important;
+  opacity: 1 !important;
+}
+.hero__kicker, .hero__rule, .backs__k, .backs__n, .backs__c,
+.top__nav a, .brand span, .nav__links a, .foot {
+  color: var(--da-on-dark-2) !important;
+  opacity: 1 !important;
+}
+
+/* 提示条（toast）的显隐只由 .is-on 决定。
+   之前把 .rl-toast / .ar-toast 放进上面那条 opacity:1 !important 的名单里，
+   导致空内容的提示条常驻成一条深紫色小胶囊（档案室页脚、传讯输入栏上方）。
+   这里改成：默认彻底隐藏（不渲染、不接收指针），有内容且 .is-on 时才显示。 */
+.rl-toast, .ar-toast {
+  color: var(--da-on-dark) !important;
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+}
+.rl-toast.is-on, .ar-toast.is-on {
+  opacity: 1;
+  visibility: visible;
+  pointer-events: auto;
+}
+.rl-toast:empty, .ar-toast:empty { display: none !important; }
+.panel__title, .daily__title, .daily__name, .mode__name,
+.rl-title, .ar-title, .arp__name, .rl-judge__title {
+  color: #FFFDF7 !important;
+}
+.panel__kicker, .daily__kicker, .daily__date, .mode__en,
+.rl-kicker, .ar-kicker, .ar-card__kind, .arp__kind,
+.rl-info .rl-info__k, .dhead__num {
+  color: var(--da-gold-light) !important;
+  font-weight: 600 !important;
+}
+.rl-msg__bub, .rl-chat__input {
+  font-size: var(--da-body) !important;
+  line-height: var(--da-lh) !important;
+  font-weight: 400 !important;
+  color: var(--da-on-dark) !important;
+}
+.rl-msg__bub { max-width: 86% !important; }
+.rl-chat__input::placeholder { color: #B9A9D4 !important; opacity: 1; }
+.ar-pop__frame .arp__txt,
+.ar-pop__frame .arp__quote,
+.ar-pop__frame .arp__li,
+.ar-pop__frame .arp__rel,
+.ar-pop__frame .ar-pop__x {
+  color: var(--da-on-dark) !important;
+  text-shadow: none !important;
+}
+.ar-pop__frame .arp__txt em { color: #C7B4E4 !important; }
+.ar-pop__frame .arp__name {
+  color: #FFF6E4 !important;
+  text-shadow: none !important;
+}
+
+/* ══ 5. 羊皮纸档案卡：浅底必须深字（禁止浅底白字）════════════════════ */
+.ar-card__in { color: var(--da-ink) !important; }
+.ar-card__name, .ar-card__rel, .ar-card__trait,
+.ar-card__quotes li, .ar-card__times, .ar-card__go {
+  color: var(--da-ink) !important;
+  opacity: 1 !important;
+}
+.ar-card__name { color: var(--da-ink-strong) !important; }
+/* 档案卡上的两个小节标题：原来是 --da-gold（亮金），
+   压在羊皮纸的深色花纹上等于隐形。改成更深的暗金棕，
+   在纸面浅底与花纹交界处都读得出来。 */
+.ar-card__kind, .ar-card__sec {
+  color: #5E4526 !important;
+  font-weight: 600 !important;
+}
+.ar-card__quotes li::before,
+.ar-card__quotes li::after { color: var(--da-gold) !important; }
+/* 金色生图按钮：深棕重字；深紫 ghost 按钮：珍珠白重字 */
+.ar-btn span {
+  font-size: 16px !important;
+  font-weight: 600 !important;
+  color: #33230C !important;
+  text-shadow: none !important;
+  letter-spacing: .1em !important;
+}
+.ar-btn--ghost span {
+  color: var(--da-on-dark) !important;
+  font-size: 16px !important;
+  font-weight: 600 !important;
+}
+
+/* ══ 6. 纸面阅读层：六章节 / TA想对你说 / AI追问 / 弹窗 / 牌意 / 历史 ══ */
+body.it .rbody,
+body.it .ask__box,
+body.it .modal__box,
+body.it .empty,
+.drawer__panel,
+.letter__body,
+.hist__paper {
+  background:
+    linear-gradient(178deg, var(--da-paper) 0%, #FAF6F9 48%, var(--da-paper-2) 100%) !important;
+  color: var(--da-ink) !important;
+  text-shadow: none !important;
+  border-color: var(--da-gold-line) !important;
+  box-shadow:
+    inset 0 0 0 1px var(--da-line),
+    0 24px 60px -34px rgba(28, 16, 52, .6) !important;
+}
+body.it .rbody { padding: 22px 24px 28px; border-radius: 12px; }
+body.it .ask__box, body.it .modal__box, body.it .empty { border-radius: 16px; }
+body.it .ask__thread { background: transparent !important; box-shadow: none !important; }
+
+/* 纸面内文字统一深紫灰 */
+body.it .rbody p, body.it .rbody li, body.it .rbody dd,
+body.it .rbody dt, body.it .rbody span, body.it .rbody div,
+body.it .ask__box p, body.it .ask__box span, body.it .ask__box div,
+body.it .modal__box p, body.it .modal__box span, body.it .modal__box div,
+body.it .empty p,
+.drawer__panel p, .drawer__panel li, .drawer__panel span,
+.letter__body p, .hist__paper p {
+  color: var(--da-ink) !important;
+  text-shadow: none !important;
+}
+body.it .rbody p,
+body.it .rbody li,
+body.it .ask__box p,
+body.it .modal__box p,
+.drawer__panel p,
+.letter__body p,
+.hist__paper p {
+  margin-bottom: 1.05em;
+  text-align: left;
+}
+body.it .rbody p:last-child,
+body.it .ask__box p:last-child,
+body.it .modal__box p:last-child { margin-bottom: 0; }
+body.it .rbody strong, body.it .rbody b,
+body.it .ask__box b, body.it .modal__box b,
+.drawer__panel b, .letter__body b, .hist__paper b {
+  color: var(--da-ink-strong) !important;
+  font-weight: 600 !important;
+}
+
+/* 六章正文 / 注释 / 标题 */
+body.it .hero p, body.it .hero ul li, body.it .hero .kv div,
+body.it .hero .li2 span, body.it .hero .note, body.it .tail p,
+body.it .m-sec p, body.it .empty__d, body.it .ask__hint {
+  color: var(--da-ink) !important;
+  font-size: var(--da-body) !important;
+  line-height: var(--da-lh) !important;
+}
+body.it .hero__t, body.it .hero .h, body.it .row__t,
+body.it .ask__t, body.it .m-title, body.it .m-sec h4,
+body.it .empty__t, body.it .tail__cap {
+  color: var(--da-ink-strong) !important;
+  text-shadow: none !important;
+}
+body.it .hero .kv em, body.it .hero .li2 b, body.it .m-sub,
+body.it .ask__src, body.it .th__tag, body.it .m-pos b {
+  color: var(--da-gold) !important;
+  font-weight: 600 !important;
+}
+body.it .hero .note { color: var(--da-ink-soft) !important; font-size: 14px !important; }
+body.it .hero ul li::before { background: var(--da-gold) !important; }
+body.it .hero .rule { background: var(--da-line) !important; }
+body.it .hero__rule { background: linear-gradient(90deg, transparent, var(--da-gold-line)) !important; }
+body.it .hero__rule--r { background: linear-gradient(270deg, transparent, var(--da-gold-line)) !important; }
+
+/* 引导句 / 引文 / TA想对你说：浅雾紫底 + 香槟金细线 + 宋体 */
+body.it .hero p.hero__lead {
+  color: var(--da-ink-strong) !important;
+  background: linear-gradient(180deg, #FFFEFA, var(--da-paper-2)) !important;
+  border: 1px solid var(--da-gold-line) !important;
+  font-family: var(--da-serif) !important;
+  font-size: 19px !important;
+  line-height: 1.8 !important;
+  letter-spacing: .04em !important;
+  padding: 12px 20px !important;
+  max-width: 100%;
+  box-shadow: none !important;
+}
+body.it .hero .quote, body.it .hero .quote6, body.it .tail {
+  background: linear-gradient(100deg, #F6EFF8, #FDFBF8 78%) !important;
+  border: 1px solid var(--da-line) !important;
+  border-left: 3px solid var(--da-gold) !important;
+  color: var(--da-ink) !important;
+  font-size: var(--da-body) !important;
+  line-height: var(--da-lh) !important;
+  box-shadow: none !important;
+}
+body.it .hero .quote6 {
+  font-family: var(--da-serif) !important;
+  font-size: 19px !important;
+  letter-spacing: .02em !important;
+  color: var(--da-ink-strong) !important;
+}
+
+/* 章节折叠条 */
+body.it .row, body.it .rgroup.is-open .row {
+  background: linear-gradient(180deg, #FFFEFA, var(--da-paper-2)) !important;
+  border-color: var(--da-gold-line) !important;
+  box-shadow: inset 0 1px 0 #FFF, 0 8px 18px -14px rgba(40, 22, 72, .5) !important;
+  padding: 14px 18px !important;
+}
+body.it .row__t { color: var(--da-ink-strong) !important; }
+body.it .row__ch { color: var(--da-ink-soft) !important; font-size: 16px !important; }
+body.it .row__ic { font-size: 14px !important; }
+body.it .rowbody__pad { padding-top: 16px !important; }
+
+/* 追问弹层 */
+body.it .ask__head { border-bottom-color: var(--da-line) !important; }
+body.it .ask__t {
+  color: var(--da-ink-strong) !important;
+  font-size: 19px !important;
+  flex: 0 0 auto;
+  white-space: nowrap;
+}
+body.it .ask__src { flex: 1 1 auto; min-width: 0; }
+body.it .ask__x, body.it .ask__supp, body.it .ask__note {
+  color: var(--da-ink-soft) !important;
+  border-color: var(--da-line) !important;
+}
+body.it .ask__bar {
+  background: #FFFEFA !important;
+  border-color: var(--da-line) !important;
+  height: 52px !important;
+}
+body.it .ask__input { color: var(--da-ink) !important; font-size: var(--da-body) !important; }
+body.it .ask__input::placeholder { color: #8B7E99 !important; opacity: 1; }
+body.it .ask__send { color: #FFFDF7 !important; font-size: 16px !important; }
+body.it .th__who { color: var(--da-ink-soft) !important; }
+body.it .th__b {
+  font-size: var(--da-body) !important;
+  line-height: var(--da-lh) !important;
+  padding: 12px 16px !important;
+}
+body.it .th--me .th__b {
+  background: #EFE6F7 !important;
+  border-color: var(--da-gold-line) !important;
+  color: var(--da-ink-strong) !important;
+}
+body.it .th--bot .th__b {
+  background: #FFFEFA !important;
+  border-color: var(--da-line) !important;
+  color: var(--da-ink) !important;
+}
+body.it .th__supp { background: #F8F2FA !important; border-color: var(--da-line) !important; }
+body.it .th__supp b { color: var(--da-ink-strong) !important; }
+body.it .th__supp b span { color: var(--da-ink-soft) !important; }
+
+/* 牌面详情弹层（牌意说明） */
+body.it .modal__close { color: var(--da-ink-soft) !important; border-color: var(--da-line) !important; }
+body.it .m-chips span {
+  color: var(--da-ink-strong) !important;
+  border-color: var(--da-line) !important;
+  background: #F8F2FA !important;
+  font-size: 14px !important;
+}
+body.it .m-pos {
+  background: #F8F2FA !important;
+  border-left-color: var(--da-gold) !important;
+  font-size: 16px !important;
+}
+body.it .m-sec h4 { color: var(--da-ink-strong) !important; }
+body.it .m-sec p { margin-bottom: .9em; }
+body.it .empty__mark { color: var(--da-gold) !important; }
+
+/* 牌图鉴抽屉（牌意说明） */
+.drawer__panel p, .drawer__panel li, .drawer__panel span,
+.drawer__panel h1, .drawer__panel h2, .drawer__panel h3,
+.drawer__panel h4, .drawer__panel .dhead__en,
+.drawer__panel .dhead__num, .drawer__panel .dhead__kw,
+.drawer__panel .dsec__t, .drawer__panel .drev h4,
+.drawer__panel .drawer__x {
+  color: var(--da-ink) !important;
+  text-shadow: none !important;
+}
+.drawer__panel .dsec__t, .drawer__panel .dhead__en,
+.drawer__panel h1, .drawer__panel h2, .drawer__panel h3 {
+  color: var(--da-ink-strong) !important;
+}
+
+/* ══ 7. 深色区按钮 / 标签：字重与对比度 ═══════════════════════════════ */
+.tab { color: #F3EAFD !important; font-weight: 500 !important; }
+.tab.is-on {
+  background: linear-gradient(180deg, #FFFDF7, #EFE5F8) !important;
+  color: var(--da-ink-strong) !important;
+  font-weight: 600 !important;
+  text-shadow: none !important;
+  box-shadow: inset 0 1px 0 #FFF, 0 4px 14px -8px rgba(40, 22, 72, .8) !important;
+}
+.crumb a, .pill, .act, .tbtn, .src, .stat {
+  text-shadow: none !important;
+  font-weight: 500 !important;
+}
+.stat em, .stat i { font-weight: 600 !important; }
+
+/* ══ 8. 移动端：真实手机尺寸下无需放大即可阅读 ══════════════════════ */
+@media (max-width: 900px) {
+  :root { --da-body: 18px; }
+  body p, body li, body dd, body dt, body blockquote, body label {
+    font-size: 18px !important;
+    line-height: 1.8 !important;
+  }
+  body.it .rbody { padding: 18px 16px 24px !important; border-radius: 10px; }
+  body.it .hero p.hero__lead { font-size: 18px !important; padding: 12px 14px !important; }
+  body.it .hero .quote6 { font-size: 18px !important; }
+  .panel__title, .daily__title, .rl-title, .ar-title { font-size: 26px !important; }
+  .hero__t, .row__t, .ask__t, .daily__name, .mode__name { font-size: 21px !important; }
+  .tab, .pill, .act, .tbtn, .stat, .src, .minor__item { font-size: 14px !important; }
+  .tab { padding: 9px 14px !important; }
+  .act { min-height: 46px !important; }
+  .daily__link, .daily__more, .mode__go { font-size: 16px !important; }
+  .ask__box, .modal__box { max-height: 90svh !important; }
+  .ask__bar { height: 54px !important; }
+  .ask__send { min-height: 42px !important; }
+  .rl-msg__bub { font-size: 18px !important; max-width: 88% !important; }
+  .rl-chat__input { font-size: 17px !important; }
+  .th__b { font-size: 18px !important; }
+  .rbody .hero, .arp, .drawer__panel, .letter__body { max-width: 100%; }
+}
+
+/* ══ 9. 观测站版式：今日探索排在主功能列表的最底下 ═══════════════════ */
+.panel__inner { display: flex; flex-direction: column; }
+.panel__head { order: 1; }
+.modes      { order: 2; }
+.minor      { order: 3; }
+#daily      { order: 4; }
+
+/* ══ 10. 全站键盘焦点兜底 ═══════════════════════════════════════════
+   仅在键盘操作时显示（:focus-visible），不影响鼠标点击观感。
+   与各组件已有的 :focus 样式共存；此处保证任何可聚焦元素都有最低可见度。 */
+a:focus-visible,
+button:focus-visible,
+input:focus-visible,
+textarea:focus-visible,
+select:focus-visible,
+[tabindex]:focus-visible {
+  outline: 2px solid #C9A24C;
+  outline-offset: 3px;
+}
+
+/* ===== auth.css ===== */
+/* ══════════════════════════════════════════════════════════════════════
+   DIMENSION ANCHOR — 通行证弹窗（独立样式层）
+   ----------------------------------------------------------------------
+   DA_AUTH 会动态插入 .dialog.auth-dlg 这一整套结构。这里把它需要的样式
+   从 premium.css 里独立出来，任何要接入通行证的页面（首页星轨大厅、
+   小屋、通讯局、解读页、管理端）直接引这一份即可，不必引整张 premium.css，
+   也就不会把「权益面板」的样式带到无关页面上。
+
+   视觉：浅底深字 + 香槟金强调，与全站珍珠白 / 雾紫 / 月银 / 香槟金一致。
+   ══════════════════════════════════════════════════════════════════════ */
+
+:root {
+  --pm-paper: #FCFAF7;
+  --pm-paper-2: #F3ECF6;
+  --pm-ink: #51465F;
+  --pm-ink-strong: #49345F;
+  --pm-gold: #8A6733;
+  --pm-line: rgba(73, 52, 95, .18);
+  --pm-gold-line: rgba(190, 154, 96, .42);
+  --pm-dark: #241637;
+  --pm-dark-2: #362251;
+  --pm-on-dark: #FBF7FF;
+  --pm-on-dark-2: #E9DFF6;
+}
+
+/* ══ 通行证（DA_AUTH 动态插入的弹窗）════════════════════════════════ */
+.dialog { position: fixed; inset: 0; z-index: 130; display: flex; align-items: center; justify-content: center; padding: 18px; }
+.dialog[hidden] { display: none !important; }
+.overlay__scrim { position: absolute; inset: 0; background: rgba(20, 12, 36, .72); backdrop-filter: blur(5px); }
+.dialog__box {
+  position: relative; width: min(430px, 100%); max-height: 92svh; overflow: auto;
+  padding: 26px 24px 22px; border-radius: 18px;
+  border: 1px solid var(--pm-gold-line);
+  background: linear-gradient(178deg, var(--pm-paper), var(--pm-paper-2));
+  color: var(--pm-ink) !important;
+  box-shadow: 0 32px 80px -30px rgba(12, 6, 28, .85);
+}
+.dialog__x { position: absolute; top: 12px; right: 12px; width: 36px; height: 36px;
+  border: 1px solid var(--pm-line); border-radius: 50%; background: #FFFDF9;
+  color: var(--pm-ink) !important; cursor: pointer; }
+.dialog__step { margin: 0 0 4px; font-size: 14px !important; letter-spacing: .16em;
+  font-weight: 600 !important; color: var(--pm-gold) !important; }
+.dialog__title { margin: 0 0 14px; font-size: 26px !important; line-height: 1.45 !important;
+  font-weight: 600 !important; color: var(--pm-ink-strong) !important; }
+.dialog__box p, .dialog__box label, .dialog__box span, .dialog__box b,
+.dialog__box div, .dialog__box li { color: var(--pm-ink) !important; }
+.dialog__foot { display: flex; gap: 10px; margin-top: 20px; }
+.auth__tabs { display: flex; gap: 8px; margin-bottom: 16px; }
+.auth__tab { flex: 1; min-height: 42px; border: 1px solid var(--pm-line); border-radius: 10px;
+  background: #FFFDF9; color: var(--pm-ink) !important; font-size: 15px !important;
+  font-weight: 500 !important; cursor: pointer; }
+.auth__tab.is-on { border-color: var(--pm-gold); background: #F3ECF6; color: var(--pm-ink-strong) !important; font-weight: 600 !important; }
+.auth__lead { margin: 0 0 14px; font-size: 17px !important; line-height: 1.8 !important; }
+.auth__err { margin: 10px 0; font-size: 15px !important; color: #9B3A4A !important; font-weight: 500 !important; }
+.auth__note, .hint { font-size: 14px !important; color: var(--pm-ink) !important; }
+.auth__resend { border: 0; background: none; padding: 0; text-decoration: underline;
+  color: var(--pm-gold) !important; font-size: 14px !important; cursor: pointer; }
+.field { margin: 0 0 12px; }
+.field label { display: block; margin-bottom: 6px; font-size: 14px !important; font-weight: 600 !important; }
+.field input { width: 100%; box-sizing: border-box; padding: 11px 13px; min-height: 48px;
+  border: 1px solid var(--pm-gold-line); border-radius: 10px; background: #FFFDF9;
+  color: var(--pm-ink) !important; font-size: 17px !important; }
+.btn { flex: 1; min-height: 46px; border-radius: 10px; font-size: 16px !important;
+  font-weight: 600 !important; cursor: pointer; }
+.btn--quiet { border: 1px solid var(--pm-line); background: #FFFDF9; color: var(--pm-ink) !important; }
+.btn--plate { border: 1px solid var(--pm-gold-line);
+  background: linear-gradient(180deg, #FFFDF7, #EFE5F8); color: var(--pm-ink-strong) !important; }
+
+/* 通行证弹窗的强调色收尾：统一深色规则会盖掉 kicker 与错误提示的强调色，
+   这里用同等优先级、后写生效的方式把它们还原。 */
+.dialog__box .dialog__step { color: var(--pm-gold) !important; }
+.dialog__box .auth__err { color: #9B3A4A !important; }
+.dialog__box .auth__tab { font-size: 16px !important; }
+.dialog__box .field input { font-size: 18px !important; }
+
+/* ══ 星轨大厅的头像账号入口 ═══════════════════════════════════════
+   头像按钮本身就是账号入口：未登录点开是通行证登录，
+   已登录点开是账号面板。已登录时右下角亮一颗香槟金状态点。 */
+.avatar { position: relative; cursor: pointer; }
+.avatar__dot {
+  position: absolute; right: -1px; bottom: -1px;
+  width: 11px; height: 11px; border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, #FFF3D0, #D8B978 58%, #8A6733);
+  border: 1.5px solid rgba(16, 8, 36, .82);
+  box-shadow: 0 2px 8px rgba(4, 2, 14, .6);
+  pointer-events: none;
+}
+.avatar__dot[hidden] { display: none; }
+
+/* ── 通行证里的选填资料：昵称 + 头像符号 ── */
+.auth__profile {
+  margin-top: 20px; padding-top: 16px;
+  border-top: 1px solid var(--pm-line);
+}
+.auth__profile-h {
+  margin: 0 0 12px; font-size: 15px !important; font-weight: 600 !important;
+  color: var(--pm-ink-strong) !important;
+}
+.auth__profile-h em {
+  margin-left: 6px; font-style: normal; font-size: 12px !important; font-weight: 400 !important;
+  color: var(--pm-gold) !important;
+}
+.auth__avatars { display: flex; gap: 10px; flex-wrap: wrap; }
+.auth__avatar {
+  width: 48px; height: 48px; border-radius: 50%;
+  border: 1px solid var(--pm-gold-line); background: #FFFDF9;
+  font-family: var(--serif); font-size: 22px !important; line-height: 1;
+  color: var(--pm-ink) !important; cursor: pointer;
+  transition: border-color .25s, background .25s, transform .25s;
+}
+.auth__avatar:hover { transform: translateY(-2px); border-color: var(--pm-gold); }
+.auth__avatar.is-on {
+  border-color: var(--pm-gold); background: #F3ECF6;
+  box-shadow: 0 0 0 2px rgba(190, 154, 96, .28);
+  color: var(--pm-ink-strong) !important;
+}
+.auth__profile-save { width: 100%; margin-top: 4px; }
+
+/* 大厅头像里的自定义符号：盖在默认人像上 */
+.avatar__glyph {
+  position: absolute; inset: 0;
+  display: none; align-items: center; justify-content: center;
+  font-family: var(--serif); font-size: 21px;
+  color: #FFFDF6; text-shadow: 0 1px 5px rgba(24, 12, 52, .7);
+  pointer-events: none;
+}
+.avatar.has-glyph .avatar__glyph { display: flex; }
+.avatar.has-glyph > svg { opacity: .5; }
