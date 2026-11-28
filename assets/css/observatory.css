@@ -1181,3 +1181,12 @@ html[data-motion="reduced"] *, html[data-motion="reduced"] *::before, html[data-
     transition-duration: .001ms !important;
   }
 html{ scroll-behavior: auto; }
+
+/* 移动端性能：实时模糊（backdrop-filter）在手机上持续占用 GPU，
+   面板本身已有半透明底，关掉后观感几乎不变，滑动与弹窗明显更顺。 */
+@media (max-width: 900px), (hover: none) {
+  body * , body *::before, body *::after {
+    -webkit-backdrop-filter: none !important;
+    backdrop-filter: none !important;
+  }
+}

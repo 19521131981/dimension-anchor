@@ -658,3 +658,12 @@ html[data-motion="reduced"] .rl-bub--typing i { animation: none; }
 .rl-gate .pm-gate__state.is-ok { color: #B7E4C4; }
 .rl-gate .pm-gate__state.is-err { color: #F0A6A6; }
 .rl-gate .uc-divider { margin: 8px 0; text-align: center; font-size: 12px; color: var(--rl-ink-2); letter-spacing: .1em; }
+
+/* 移动端性能：实时模糊（backdrop-filter）在手机上持续占用 GPU，
+   面板本身已有半透明底，关掉后观感几乎不变，滑动与弹窗明显更顺。 */
+@media (max-width: 900px), (hover: none) {
+  body * , body *::before, body *::after {
+    -webkit-backdrop-filter: none !important;
+    backdrop-filter: none !important;
+  }
+}
