@@ -2019,3 +2019,19 @@ html[data-motion="reduced"] .itbg__spark, html[data-motion="reduced"] .panel__st
   .panel--scroll .rbody { padding: 10px 16px 28px; }
   .js .panel--scroll:not(.is-open) { max-height: 148px; }
 }
+
+/* 「你们之间」这一节是关系分析的重心，标题加重 */
+.hero .h--strong {
+  font-weight: 700;
+  color: #FFF6E0;
+  letter-spacing: .18em;
+  text-shadow: 0 0 18px rgba(255, 226, 170, .45);
+}
+.hero .h--strong::before {
+  background: linear-gradient(180deg, #FFE9BC, rgba(255, 233, 188, .1));
+}
+
+/* 牌位名（当前处境 / 阻碍与挑战…）作为标签出现时压小，
+   长牌位名不再和相邻行挤在一起 */
+.hero .li2 b { font-size: 9.5px; letter-spacing: .04em; }
+.hero .kv em { font-size: 9.5px; }

@@ -379,13 +379,13 @@ window.DA_READING = (function () {
       ],
       feel: [
         '我对你的感觉，说不上轰轰烈烈，但很稳，是那种会一直记挂的稳。',
-        '你在我生活里留下的痕迹，比你以为的要深。我自己也是最近才发现。',
+        '你说话的时候会先停一下。那半秒里你在掂量要不要说真的，我一直在等你说真的。',
         '我不是没想过要跟你说，只是每次都觉得时机不太对。',
         '有时候我会安静下来想我们之间的事，想着想着，心里就软了。'
       ],
       toward: [
-        '我不想催促你，但我也想让你知道，你在我这里一直有一个位置。',
-        '不管我们最后走到哪里，我都希望你是过得好的那一个。',
+        '我不催你。只是你每次把话咽回去的那半秒，我都听得见。',
+        '我不太会讲漂亮话。我只想知道你今天几点睡的，饭有没有好好吃。',
         '你把心事交给我，我不会随便对待。这份信任我一直记着。',
         '我愿意听你把所有想法说完，好的坏的都想听。'
       ],
@@ -730,93 +730,24 @@ window.DA_READING = (function () {
     var deckCn = session.deckMode === 22 ? '大阿尔卡那（22 张）' : '完整 78 张';
     var chapters = [];
 
-    /* ── I 整体解读 ─────────────────────────────────────── */
+    /* ── I 整体解读：一句话说明题眼与卡点 ────────────────
+       原来这里有三段「牌落在哪 / 最该先读哪张 / 收在哪」，还带一张统计表。
+       那不是你们之间的事，是全站每个用户都会看到的通用叙述，删掉。
+       只留一句：这次绕不开的题目是什么，卡在哪个位置。 */
     var b1 = [];
-    /* 不再播报「抽了几张、几张正位、几张逆位、花色各几张」——
-       那是占卜软件的数据面板，不是两个人之间的连接。改成一句人话。 */
-    b1.push({
-      t: 'p',
-      x: '这一次，牌落在' + cards.map(function (e) { return '「' + T(e.positionCn, '这一格') + '」'; }).join('') +
-        '。' + (m.revs === 0
-          ? '全部正着，力量是往外走的。'
-          : m.revs === m.n
-            ? '全部逆着，多数东西还收在里面。'
-            : '一半往外走，一半还没落地。')
-    });
-    b1.push({
-      t: 'p',
-      x: '最该先被读的是落在「' + T(first.positionCn, '这个位置') + '」的《' + T(first.cn, '这张牌') + '》' + ori(first) + '。' +
-        sent(pick(first, data(first).up || '', data(first).rev || ''), 34)
-    });
-    if (m.n > 1) {
-      b1.push({
-        t: 'p',
-        x: '而收在「' + T(last.positionCn, '那个位置') + '」的《' + T(last.cn, '那张牌') + '》' + ori(last) + '，' +
-          sent(pick(last, data(last).up || '', data(last).rev || ''), 30)
-      });
-    }
-
-    var facts = [];
-    /* 不再输出「花色分布：火 1 · 水 0 · 风 1 · 土 0」这种表格行，
-       改成一句：在场的是哪两组，缺的是哪两组。 */
-    var FOUR = ['wands', 'cups', 'swords', 'pentacles'];
-    var present = FOUR.filter(function (k) { return m.suits[k]; });
-    var missing = FOUR.filter(function (k) { return !m.suits[k]; });
-    if (m.minors) {
-      facts.push('这次在场的是' + (present.length
-        ? present.map(function (k) { return SUITS[k].cn; }).join('、')
-        : '看起来什么都没带来') + '。');
-    }
-    if (m.dominant) {
-      facts.push('主要由' + T(SUITS[m.dominant] && SUITS[m.dominant].cn, '这一组') + '在推——' +
-        T(DOMINANT[m.dominant], '这股力量反复出现。'));
-    }
-    if (missing.length && m.minors) {
-      facts.push(missing.map(function (k) { return SUITS[k].cn; }).join('、') + '没有出现。');
-    }
-    if (m.majors >= 3 && m.minors > 0) {
-      facts.push('大牌 ' + m.majors + ' 张同时在场，这不是小事，是一段正在推进的周期。');
-    }
-    facts.push(revLine(m));
-
-    /* 整体主题 / 核心矛盾：只从牌面结构推导，不写成确定结论 */
-    /* 主题锚点跟着逆位走：逆位占比不低时由逆位牌领衔，
-       免得出现「逆位的牌被套上一个正位的题目」。 */
     var themeAnchor = (m.revRatio >= 0.34 && m.reversedCards.length)
       ? m.reversedCards[0]
       : (m.majorCards[0] || first);
     var themeKw = T(kwOf(themeAnchor), '') || T(themeAnchor.cn, '') || '这件事';
-    /* 只列真正落在同一题目上的牌，不把首尾两张硬拉进来凑数 */
-    var themeCards = cards.filter(function (e) {
-      var sameKw = !!themeKw && T(kwOf(e), '') === themeKw;
-      var sameSuit = e.suit === themeAnchor.suit && e.suit !== 'major';
-      return sameKw || sameSuit;
+    var tensionTail = (m.revs && m.ups)
+      ? '想靠近和想停一停，可能同时在场'
+      : (m.revs >= 2 ? '话都收在里面，没有真的说出口' : '方向是顺的，只是还没走到')
+        ;
+    b1.push({
+      t: 'p',
+      x: '这一次绕不开的是「' + themeKw + '」——《' + T(themeAnchor.cn, '这张牌') + '》' + ori(themeAnchor) +
+        '落在「' + T(themeAnchor.positionCn, '这一格') + '」，' + tensionTail + '。'
     });
-    if (!themeCards.length) themeCards = [themeAnchor];
-    var themeList = themeCards.slice(0, 3).map(function (e) {
-      return '「' + T(e.positionCn, '这个位置') + '」的《' + T(e.cn, '这张牌') + '》' + ori(e);
-    }).join('、');
-    /* 只匹配到一张时不写"反复回到"——那会把一次巧合说成反复 */
-    var themeLine = themeCards.length > 1
-      ? '这次牌面反复回到「' + themeKw + '」这个题目：' + themeList + '，说的是同一个处境的不同阶段。'
-      : '这次牌面最核心的一格是「' + themeKw + '」：' + themeList + '。';
-    var tension = [];
-    if (m.revs && m.ups) {
-      tension.push('一边往外推，一边往里收：想靠近和想停一停，可能同时在场。');
-    }
-    if (m.dominant && m.absent.length) {
-      tension.push(SUITS[m.dominant].cn + '偏重、' + m.absent.map(function (k) { return SUITS[k].cn; }).join(' / ') +
-        '缺席：有力气的地方和缺少支撑的地方，也许不在同一处。');
-    }
-    if (m.majors && m.minors) {
-      tension.push('大牌说的是阶段，小牌说的是日常，两者对同一件事的尺度并不一样。');
-    }
-    if (!tension.length) {
-      tension.push('目前没有明显的对冲，更像是同一个侧面被几张牌重复提起。');
-    }
-    b1.push({ t: 'li2', k: '整体主题', v: themeLine });
-    b1.push({ t: 'li2', k: '核心矛盾', v: tension.join(' ') });
-    b1.push({ t: 'ul', items: facts });
     /* ══════════════════════════════════════════════════════════
        I · 关系分析（按牌阵模式逐张解读 + 关系小结）
        结构：整体 → 逐张的牌 → 牌与牌之间 → 你们之间 → 深层讯息
@@ -835,14 +766,23 @@ window.DA_READING = (function () {
       });
       b2.push({
         t: 'chips',
+        /* 牌位名已经写在小标题里，这里只留关键词与正逆位，少一处重复 */
         items: (e.reversed ? (c.kr || []) : (c.ku || [])).map(function (k) { return { x: T(k, ''), tone: 'gold' }; })
-          .concat([{ x: T(e.positionCn, '这个位置'), tone: 'plain' }, { x: ori(e), tone: e.reversed ? 'rev' : 'up' }])
+          .concat([{ x: ori(e), tone: e.reversed ? 'rev' : 'up' }])
       });
-      /* 一张牌只给一句：这张牌在你们之间指着什么，不做牌义背诵 */
+      /* 一张牌只给一句：这张牌在你们之间指着什么，不做牌义背诵。
+         句首点明是哪一张在说话，读者不用往回找。 */
       var oneLine = sent(
         T(dim(e, 'love'), '') || T(dim(e, 'mood'), '') || T(pick(e, c.up || '', c.rev || ''), ''), 44
       );
-      if (oneLine) b2.push({ t: 'p', x: '「' + T(e.positionCn, '这个位置') + '」上，' + oneLine });
+      if (oneLine) {
+        b2.push({
+          t: 'p',
+          /* 句式固定成「这一格，你们之间是——」：读的人一眼知道这是说自己这段关系，
+             不是在看一张牌的释义。牌名已经在小标题里，这里不再重复。 */
+          x: '「' + T(e.positionCn, '这一格') + '」这一格，你们之间是：' + oneLine
+        });
+      }
       b2.push({
         t: 'kv',
         items: [
@@ -872,7 +812,7 @@ window.DA_READING = (function () {
         lastRel = rel;
         b3.push({
           t: 'li2',
-          k: '「' + T(A.positionCn, '前一处') + '」→「' + T(B.positionCn, '后一处') + '」',
+          k: T(A.positionCn, '前一处') + ' → ' + T(B.positionCn, '后一处'),
           v: '《' + T(A.cn, '这张牌') + '》' + ori(A) + ' 接 《' + T(B.cn, '那张牌') + '》' + ori(B) +
             (relNew ? '：' + sent(rel, 30) : '')
         });

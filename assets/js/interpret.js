@@ -372,7 +372,11 @@
     switch (b.t) {
       case 'p':      return '<p>' + txt(b.x) + '</p>';
       case 'note':   return '<p class="note">' + txt(b.x) + '</p>';
-      case 'h':      return '<div class="h tone-' + (tone % 6) + '"' + (b.card != null ? ' data-card="' + attr(b.card) + '"' : '') + '>' + txt(b.x) + '</div>';
+      case 'h': {
+        /* 「你们之间」是这一章的重心，单独加粗 */
+        var strong = String(b.x == null ? '' : b.x).trim() === '你们之间' ? ' h--strong' : '';
+        return '<div class="h' + strong + ' tone-' + (tone % 6) + '"' + (b.card != null ? ' data-card="' + attr(b.card) + '"' : '') + '>' + txt(b.x) + '</div>';
+      }
       case 'ul':     return '<ul>' + (b.items || []).map(function (i) { return '<li>' + txt(i) + '</li>'; }).join('') + '</ul>';
       case 'li2':    return '<div class="li2"><b>' + txt(b.k) + '</b><span>' + txt(b.v) + '</span></div>';
       case 'kv':     return '<div class="kv">' + (b.items || []).map(function (i) {

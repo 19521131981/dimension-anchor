@@ -693,12 +693,15 @@ body.rd[data-step="board"] .rd__ambient {
 }
 .slot__no {
   position: absolute;
-  left: 50%; top: -22px;
+  left: 50%; top: -20px;
   transform: translateX(-50%) rotate(calc(-1 * var(--rot, 0deg)));
-  padding: 2px 9px;
+  padding: 1px 5px;
   border-radius: 999px;
-  font-size: 10.5px;
-  letter-spacing: .06em;
+  font-size: 8.5px;
+  letter-spacing: 0;
+  max-width: 132%;
+  text-align: center;
+  line-height: 1.4;
   color: var(--ink-2);
   white-space: nowrap;
   background: rgba(255, 255, 255, .95);
@@ -1900,4 +1903,9 @@ body[data-mode="relay"] .rd-top__back span { letter-spacing: .18em; }
   .amb-dust { mix-blend-mode: normal; opacity: .5; }
   /* 每次抽牌 78 张牌会同时跑 transform 过渡，缩短时长减少掉帧 */
   .fan__card { transition: transform .18s linear, opacity .2s linear; }
+}
+
+/* 五张 / 三张牌阵收拢后牌位标签容易互相压住，再压一档字号 */
+@media (max-width: 900px) {
+  .slot__no { font-size: 8px; padding: 1px 4px; max-width: 128%; }
 }
