@@ -10,7 +10,7 @@
 (function () {
   'use strict';
 
-  var SEEN_KEY = 'DA_GIFT_NOTICE_20261129';
+  var SEEN_KEY = 'DA_NOTICE_20261129A';
   var busy = false;
 
   function signedIn() {
@@ -42,17 +42,23 @@
     document.head.appendChild(s);
   }
 
+  /* 抢修公告 + 到账说明，合成一个弹窗，避免两次弹窗叠在一起 */
   function popup(n) {
     style();
     var el = document.createElement('div');
     el.className = 'giftpop';
     el.innerHTML =
-      '<div class="giftpop__box" role="dialog" aria-modal="true" aria-label="到账提示">' +
-        '<p class="giftpop__k">A GIFT FROM THE STARS</p>' +
-        '<h2 class="giftpop__t">送你 ' + n + ' 次</h2>' +
-        '<p class="giftpop__d">谢谢你一直在这里。<br>' +
-          '这 ' + n + ' 次已经放进你的次数里了，可以用来传讯，也可以留到下一次抽牌。</p>' +
-        '<button class="giftpop__btn" type="button">收下</button>' +
+      '<div class="giftpop__box" role="dialog" aria-modal="true" aria-label="公告">' +
+        '<p class="giftpop__k">SIGNAL NOTICE</p>' +
+        '<h2 class="giftpop__t">解读通道正在抢修</h2>' +
+        '<p class="giftpop__d">' +
+          '现在来的人太多了，解读一时挤不进来，我们正在紧急修复。<br><br>' +
+          (n > 0
+            ? '你的 <b>' + n + ' 次</b>已经放进次数里了，修好之后随时可以用。<br>'
+            : '你的 2 次已经在次数里了，修好之后随时可以用。<br>') +
+          '谢谢你愿意等。' +
+        '</p>' +
+        '<button class="giftpop__btn" type="button">我知道了</button>' +
       '</div>';
     document.body.appendChild(el);
     requestAnimationFrame(function () { el.classList.add('is-on'); });
@@ -73,10 +79,13 @@
     busy = true;
     DA_USERCODE.claimAll().then(function (r) {
       busy = false;
-      if (!r || !r.added) return;
+      var added = (r && r.added) || 0;
+      /* 公告只弹一次；次数到没到账都弹，因为读者需要知道解读在修 */
       try { localStorage.setItem(SEEN_KEY, '1'); } catch (e) {}
-      popup(r.added);
-    }).catch(function () { busy = false; });
+      popup(added);
+    }).catch(function () {
+      busy = false;
+    });
   }
 
   function boot() {
