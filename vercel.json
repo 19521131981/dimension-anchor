@@ -41,6 +41,10 @@
     {
       "source": "/api/cloud/(.*)",
       "destination": "/api/cloud-proxy?path=$1"
+    },
+    {
+      "source": "/",
+      "destination": "/hall-motion.html"
     }
   ]
 }

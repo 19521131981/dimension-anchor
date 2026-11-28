@@ -26,8 +26,14 @@
       });
     }
 
-    if (window.requestIdleCallback) window.requestIdleCallback(start, { timeout: 2000 });
-    else window.setTimeout(start, 350);
+    /* 视频不该占用首屏带宽：等用户第一次动手（点/滚/按键）再加载，
+       完全不动的话 7 秒后再补，避免一直停在静态图。 */
+    var kicked = false;
+    function kick() { if (kicked) return; kicked = true; start(); }
+    ['pointerdown', 'touchstart', 'keydown', 'wheel', 'scroll'].forEach(function (ev) {
+      window.addEventListener(ev, kick, { passive: true, once: true });
+    });
+    window.setTimeout(kick, 7000);
   }
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
