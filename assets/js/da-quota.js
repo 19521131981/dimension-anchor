@@ -65,6 +65,10 @@
       'color:#FFF8E8;border:1px solid rgba(215,197,164,.46);background:rgba(126,94,200,.72);white-space:nowrap}',
       '.daq__btn:disabled{opacity:.5}',
       '.daq__qr{display:block;width:100%;max-width:190px;margin:8px auto 0;border-radius:10px}',
+      '.daq__wechat{margin:6px 0 2px;text-align:center;font-size:22px;letter-spacing:.06em;',
+      'color:#FFE3A8;font-weight:600;user-select:all;-webkit-user-select:all;word-break:break-all}',
+      '.daq__copy{display:block;width:100%;margin:10px 0 0}',
+      '.daq__hint{margin:9px 0 0;font-size:11.5px;line-height:1.8;color:rgba(240,232,255,.6)}',
       '.daq__msg{margin:8px 0 0;font-size:12px;color:#FFD98E;min-height:16px}',
       '.daq__msg.is-err{color:#FFB4A8}',
       '.daq__close{width:100%;margin-top:6px;padding:10px 0;border-radius:999px;cursor:pointer;font-size:13px;',
@@ -104,9 +108,17 @@
         '</div>' +
 
         '<div class="daq__sec">' +
-          '<p class="daq__k">获取次数</p>' +
+          '<p class="daq__k">方式一 · 扫码支付</p>' +
           '<p class="daq__v" id="daqPay">正在读取收款方式…</p>' +
           '<img class="daq__qr" id="daqQr" alt="收款码" hidden>' +
+        '</div>' +
+
+        '<div class="daq__sec">' +
+          '<p class="daq__k">方式二 · 加小作者微信转账</p>' +
+          '<p class="daq__wechat" id="daqWechat">—</p>' +
+          '<button class="daq__btn daq__copy" id="daqCopy" type="button">复制微信号</button>' +
+          '<p class="daq__hint">不加码也没关系：加上面这个微信，转账后把「编码 + 次数」发给她，' +
+            '她会回你一串占卜码，回来这里兑换就行。</p>' +
         '</div>' +
 
         '<div class="daq__sec">' +
@@ -149,10 +161,35 @@
       /* 收款方式 */
       var payEl = el.querySelector('#daqPay');
       var qrEl = el.querySelector('#daqQr');
+      var wxEl = el.querySelector('#daqWechat');
+      var copyBtn = el.querySelector('#daqCopy');
       DA_USERCODE.payConfig().then(function (p) {
-        payEl.innerHTML = '微信：<b>' + (p.wechat || '—') + '</b><br>扫码或加微信，备注编码与次数';
+        var wx = p.wechat || '';
+        payEl.textContent = wx ? '扫下面这个码，备注「编码 + 次数」' : '扫码后会核对你的编码';
         if (p.qr) { qrEl.src = p.qr; qrEl.hidden = false; }
-      }).catch(function () { payEl.textContent = '暂时取不到收款方式，请稍后再试'; });
+        if (wxEl) wxEl.textContent = wx || '暂时取不到，稍后再试';
+        if (copyBtn) {
+          copyBtn.addEventListener('click', function () {
+            var done = function () {
+              copyBtn.textContent = '已复制';
+              setTimeout(function () { copyBtn.textContent = '复制微信号'; }, 1600);
+            };
+            if (navigator.clipboard && navigator.clipboard.writeText) {
+              navigator.clipboard.writeText(wx).then(done).catch(fallback);
+            } else fallback();
+            function fallback() {
+              var t = document.createElement('textarea');
+              t.value = wx; t.style.position = 'fixed'; t.style.opacity = '0';
+              document.body.appendChild(t); t.select();
+              try { document.execCommand('copy'); done(); } catch (e) { copyBtn.textContent = '长按上方号码复制'; }
+              t.remove();
+            }
+          });
+        }
+      }).catch(function () {
+        payEl.textContent = '暂时取不到收款方式，请稍后再试';
+        if (wxEl) wxEl.textContent = '暂时取不到，稍后再试';
+      });
     });
 
     /* 兑换 */
