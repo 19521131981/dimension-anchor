@@ -196,6 +196,44 @@
       .catch(function () {});
   }
 
+
+  /* ══ 后台切回守护 ══════════════════════════════════════════════════
+     手机浏览器（尤其微信）把页面丢到后台久了会回收 WebView，
+     切回来时可能是一片黑或白——JS 上下文没了，但地址栏还在。
+     这里检测到「页面没内容」就自动重载一次，用户不用手动关掉重开。 */
+  function pageLooksBlank() {
+    try {
+      if (!document.body) return true;
+      if (document.body.children.length === 0) return true;
+      var txt = (document.body.innerText || '').replace(/\s+/g, '');
+      if (txt.length < 6) return true;
+      if (document.body.scrollHeight < 60) return true;
+      return false;
+    } catch (e) { return true; }
+  }
+
+  function recoverIfBlank() {
+    if (!pageLooksBlank()) return;
+    var key = 'DA_BLANK_FIX';
+    var at = 0;
+    try { at = Number(sessionStorage.getItem(key) || 0); } catch (e) {}
+    if (Date.now() - at < 15000) return;      /* 15 秒内已经重载过，别循环 */
+    try { sessionStorage.setItem(key, String(Date.now())); } catch (e) {}
+    location.reload();
+  }
+
+  document.addEventListener('visibilitychange', function () {
+    if (document.visibilityState !== 'visible') return;
+    setTimeout(recoverIfBlank, 500);
+  });
+  window.addEventListener('pageshow', function (e) {
+    if (e && e.persisted) setTimeout(recoverIfBlank, 300);   /* 从 bfcache 恢复 */
+  });
+  window.addEventListener('focus', function () {
+    setTimeout(recoverIfBlank, 600);
+  });
+  setTimeout(recoverIfBlank, 2500);          /* 首次加载如果没渲染出来也要救 */
+
   function boot() {
     ensureParts().then(beat);
     setTimeout(run, 1200);
