@@ -801,7 +801,14 @@ window.DA_RELAY = (function () {
       setSentCount(Math.max(0, sentCount() - 1));
       refreshQuota();
       var err = $('#chatErr');
-      $('#chatErrText').textContent = '信号在星海里中断了（' + ET(e, '未知原因') + '）';
+      /* 除了给人看的那句，把原始原因也留一行小字：
+         远程排查全靠它，用户截一张图就能定位到具体是哪一步断的。 */
+      var raw = ((e && (e.name ? e.name + ' / ' : '')) + ((e && e.message) || '')).trim();
+      raw = raw.replace(/^\s*Error\s*\/\s*/, '').slice(0, 70);
+      $('#chatErrText').innerHTML = '信号在星海里中断了（' + ET(e, '未知原因') + '）' +
+        (raw ? '<br><span style="font-size:10px;opacity:.55;word-break:break-all">' + raw
+          .replace(/[<>&]/g, function (c) { return { '<': '&lt;', '>': '&gt;', '&': '&amp;' }[c]; }) +
+          '</span>' : '');
       err.hidden = false;
     });
   }
