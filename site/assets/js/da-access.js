@@ -141,9 +141,11 @@ window.DA_ACCESS = (function () {
       var s = load();
       var done = false;
       try { done = localStorage.getItem(MIGRATED) === '1'; } catch (e) {}
-      /* 第一次上云：把这台设备已有的余额写进去，而不是被云端的初始值覆盖，
-         否则用过次数的老用户会被重置回 2 次。之后一律以云端为准。 */
-      if (!done) {
+      /* 只有「云端这一行是刚建的」（fresh）才把本机余额写上去，
+         其它情况一律以云端为准。
+         这样清过缓存、换过设备的人回来，云端买过的次数还在；
+         而真正的新用户，云端空白，就用本机的 2 次起算。 */
+      if (d.fresh && !done) {
         try { localStorage.setItem(MIGRATED, '1'); } catch (e) {}
         return cloudRpc('da_q_set', { p_free: s.freeLeft, p_paid: s.paidLeft })
           .then(function (r) {
@@ -153,6 +155,7 @@ window.DA_ACCESS = (function () {
             return r;
           }).catch(function () { return d; });
       }
+      try { localStorage.setItem(MIGRATED, '1'); } catch (e) {}
       s.freeLeft = Math.max(0, Number(d.free_left) || 0);
       s.paidLeft = Math.max(0, Number(d.paid_left) || 0);
       save(s);
