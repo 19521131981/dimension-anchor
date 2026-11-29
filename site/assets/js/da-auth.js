@@ -228,7 +228,9 @@ window.DA_AUTH = (function () {
     if (/过期|expired|expire/i.test(s)) return '验证码已过期，点「重发验证码」';
     if (/invalid|incorrect|mismatch|wrong/i.test(s)) return '验证码不正确，再核对一下';
     if (/未打开|not enabled|disabled|not open/i.test(s)) return '这个站点的该登录方式还没开通，可以先用另一种方式进入';
-    if (/network|fetch|Failed to fetch|timeout/i.test(s)) return '网络没连上，检查一下再试';
+    if (/502|503|504|proxy_failed|bad gateway|upstream/i.test(s)) return '连接暂时不稳定，已经自动重试，请再点一次获取验证码';
+    if (/network|fetch|Failed to fetch|timeout|abort/i.test(s)) return '网络没连上，检查一下再试';
+    if (/HTTP \d{3}/i.test(s)) return '连接出了点问题，请再试一次';
     return s || '出了点问题，再试一次';
   }
 

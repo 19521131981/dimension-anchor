@@ -55,21 +55,45 @@ export default async function handler(req, res) {
     else if (req.body && typeof req.body === 'object') body = JSON.stringify(req.body);
   }
 
-  try {
-    const r = await fetch(target.toString(), { method: req.method, headers, body, redirect: 'manual' });
-    const buf = Buffer.from(await r.arrayBuffer());
-    const passthrough = [
-      'content-type', 'cache-control', 'access-control-allow-origin',
-      'access-control-allow-credentials', 'access-control-allow-headers',
-      'access-control-allow-methods', 'vary', 'location', 'retry-after',
-      'etag', 'last-modified'
-    ];
-    for (const k of passthrough) {
-      const v = r.headers.get(k);
-      if (v) res.setHeader(k, v);
+  /* 上游（云服务）偶发抖动会抛异常或返回 5xx，导致登录/验证码失败。
+     超时 12 秒，最多试 3 次；写操作也重试（验证码发送有服务端去重，
+     且失败时通常根本没到上游，重试是安全的）。 */
+  let upstream = null, buf = null, lastErr = null;
+  for (let i = 0; i < 3; i++) {
+    try {
+      const ctrl = new AbortController();
+      const timer = setTimeout(() => ctrl.abort(), 12000);
+      const r = await fetch(target.toString(), {
+        method: req.method, headers, body, redirect: 'manual', signal: ctrl.signal
+      });
+      buf = Buffer.from(await r.arrayBuffer());
+      clearTimeout(timer);
+      if (r.status >= 500 && i < 2) {   /* 5xx 才重试；4xx 是明确拒绝 */
+        lastErr = new Error('upstream ' + r.status);
+        await new Promise(res => setTimeout(res, 250 * (i + 1)));
+        continue;
+      }
+      upstream = r;
+      lastErr = null;
+      break;
+    } catch (e) {
+      lastErr = e;
+      if (i < 2) await new Promise(res => setTimeout(res, 250 * (i + 1)));
     }
-    res.status(r.status).send(buf);
-  } catch (e) {
-    res.status(502).json({ error: 'proxy_failed', detail: String(e && e.message || e).slice(0, 200) });
   }
+  if (!upstream) {
+    res.status(502).json({ error: 'proxy_failed', detail: String(lastErr && lastErr.message || lastErr).slice(0, 200) });
+    return;
+  }
+  const passthrough = [
+    'content-type', 'cache-control', 'access-control-allow-origin',
+    'access-control-allow-credentials', 'access-control-allow-headers',
+    'access-control-allow-methods', 'vary', 'location', 'retry-after',
+    'etag', 'last-modified'
+  ];
+  for (const k of passthrough) {
+    const v = upstream.headers.get(k);
+    if (v) res.setHeader(k, v);
+  }
+  res.status(upstream.status).send(buf);
 }
