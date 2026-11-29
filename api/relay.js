@@ -35,8 +35,14 @@ module.exports = async function (req, res) {
   const call = CORE.callModelWith({ key: CH.key, model: CH.model, host: CH.host, path: CH.path });
 
   try {
+    /* DeepSeek 要求：用了 response_format=json_object，prompt 里就必须出现 "json" 字样，
+       否则直接 400。传讯的 system 是前端按角色档案临时拼的，不一定带这个词，
+       这里统一补一句，保证解析格式稳定。 */
+    const sys = String(ctx.system || '');
+    const sysFinal = /json/i.test(sys) ? sys : sys + '\n\n只输出 JSON：{"text":"你要说的话"}';
+
     const r = await call([
-      { role: 'system', content: String(ctx.system || '') },
+      { role: 'system', content: sysFinal },
       { role: 'user', content: String(ctx.user || '') }
     ], {
       temperature: Math.min(1.2, Number(ctx.temperature) || 0.95),
