@@ -41,7 +41,8 @@ window.DA_RELAY = (function () {
   /* ── 剩余次数：每成功发送 2 条用户消息消耗 1 次 ─────────────────
      计数存在本机，跨会话累计；扣费在发送第 2 条前进行，
      回复失败则退回本次消耗并回滚计数，重试不重复扣费。 */
-  var MSG_KEY = 'DA_RELAY_MSG';
+  var MSG_KEY = 'DA_RELAY_MSG_V2';
+  var FREE_MSGS = 3;   /* 前 3 条消息免费，不计入次数 */
   function sentCount() {
     try { var n = Number(localStorage.getItem(MSG_KEY)) || 0; return n > 0 ? n : 0; }
     catch (e) { return 0; }
@@ -63,9 +64,9 @@ window.DA_RELAY = (function () {
     var bar = $('#chatQuotaBar');
     var seq = sentCount();
     if (bar) {
-      if (seq < 4) {
+      if (seq < FREE_MSGS) {
         bar.innerHTML = '✦ 剩余次数 <b id="chatQuotaNum">' + left + '</b> 次 · 还有 <b>' +
-          (4 - seq) + '</b> 条免费';
+          (FREE_MSGS - seq) + '</b> 条免费';
       } else {
         bar.innerHTML = '✦ 剩余次数 <b id="chatQuotaNum">' + left + '</b> 次 · 每 2 条 1 次';
       }
@@ -727,10 +728,9 @@ window.DA_RELAY = (function () {
     text = String(text || '').trim();
     if (!text || state.busy || !state.thread) return;
 
-    /* 计费：前 4 条完全免费，不计入次数；从第 5 条起每 2 条扣 1 次
-       （第 5、7、9… 条预扣，第 6、8… 条免费），次数归零立刻拦住。 */
+    /* 计费：前 3 条完全免费，不计入次数；从第 4 条起每 2 条扣 1 次
+       （第 4、6、8… 条预扣，第 5、7… 条免费），次数归零立刻拦住。 */
     var A = window.DA_ACCESS;
-    var FREE_MSGS = 4;
     var seq = sentCount();
     var willCharge = (seq >= FREE_MSGS) && ((seq - FREE_MSGS) % 2 === 0);
     if (willCharge) {
