@@ -457,6 +457,8 @@ window.DA_RELAY = (function () {
       '额外规则：\n' +
       '- 每次只回一条，长度约' + N + '个字，与对方发的量级相近，绝不长篇大论。\n' +
       '- 后台已为这一句抽了牌，牌意只影响你的态度与走向，绝对不要提到牌、占卜、维度、AI。\n' +
+      '- 【最高优先级】必须紧扣对方最新这句话的具体内容回应：对方说了什么，你就接什么。牌只决定你用什么态度、语气和温度说，不决定你说什么；人设决定你怎么说，也不决定你说什么。绝不答非所问、绝不自说自话、绝不跳到无关话题。\n' +
+      '- 对方换话题时你就跟着换，别拽回上一句；对方只说两个字也要按这两个字回，不要脑补成别的情绪。\n' +
       '- 必须理解上下文，记得之前说过的话。\n' +
       '- 像真人聊天，可以有停顿、短句、反问。\n' +
       '- 对方明显在戏弄、调戏、开玩笑或故意试探时，不必正面接招，也不用认真解释：怎么回看人设和这一句的暗牌态度。冷淡的人淡淡挡回去或沉默，熟稔的人接梗、反撩或轻轻戳破；牌意偏防备就留点距离，偏亲近就顺着靠近。不要当真、不要委屈、不要讲道理。\n' +
@@ -527,7 +529,7 @@ window.DA_RELAY = (function () {
     for (var i = history.length - 1; i >= 0; i--) {
       if (history[i].role === 'user') { last = history[i]; break; }
     }
-    o.tease = teaseSignal(last && last.content);
+    o.tease = teaseSignal(o.lastUser || (last && last.content));
     var system = buildOracleSystem(o, N);
     var messages = [{ role: 'system', content: system }].concat(recentOracleHistory(history));
     return callOracle(messages, { temperature: 0.9, maxTokens: 200 }).then(function (t) {
@@ -639,6 +641,11 @@ window.DA_RELAY = (function () {
         content: String(m.text == null ? '' : m.text)
       };
     });
+    /* ★ 这里曾经漏掉最关键的一环：调用方传进来的 history 已经用 slice(0,-1)
+       去掉了刚发出的那条消息，而 lastUser 参数却从没被使用。结果模型只看到
+       上一句话，用户说「好喝」它却接「好累」——答非所问。现在把当前这句补回去。 */
+    var line = String(lastUser == null ? '' : lastUser).trim();
+    if (line) msgs.push({ role: 'user', content: line });
     return oracleReply({
       charName: bits.charName,
       userName: bits.userName || '',
@@ -648,6 +655,7 @@ window.DA_RELAY = (function () {
       passphrase: bits.passphrase,
       words: bits.words,
       draw: formatDraw(pick, f),
+      lastUser: line,
       history: msgs
     }).then(function (text) {
       return { text: text, card: { id: pick.id, rev: pick.rev } };
