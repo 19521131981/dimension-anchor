@@ -117,8 +117,10 @@ window.DA_ACCESS = (function () {
     s.paidLeft += n;
     if (id) s.grants.push(id);
     save(s);
-    pushGive(0, n);
-    return { ok: true, uses: n, left: s.freeLeft + s.paidLeft };
+    /* 把云端写入的 promise 带出来，调用方等它完成后再对账，
+       避免 syncCloud 拿到旧余额把刚到的次数冲掉。 */
+    var cloud = pushGive(0, n);
+    return { ok: true, uses: n, left: s.freeLeft + s.paidLeft, cloud: cloud };
   }
 
   /* ══ 云端余额（登录用户）══════════════════════════════════════════

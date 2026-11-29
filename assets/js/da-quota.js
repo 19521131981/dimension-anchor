@@ -326,7 +326,10 @@
     lastCheck = now;
     DA_USERCODE.claimAll().then(function (r) {
       var added = (r && r.added) || 0;
-      if (added > 0) {
+      if (added <= 0) return;
+      /* claimAll 已等云端写入完成，这里再对账一次，拿到权威余额后刷新，
+         防止本机显示的数字和云端不一致。 */
+      var done = function () {
         paint(true);
         toast('已到账 ' + added + ' 次');
         var modal = document.getElementById('daqModal');
@@ -334,7 +337,11 @@
           var t = modal.querySelector('.daq__t');
           if (t) t.textContent = '剩余 ' + left() + ' 次';
         }
+      };
+      if (window.DA_ACCESS && typeof DA_ACCESS.syncCloud === 'function') {
+        return DA_ACCESS.syncCloud().then(done).catch(done);
       }
+      done();
     }).catch(function () {});
   }
 
@@ -349,13 +356,19 @@
     pill.setAttribute('aria-label', '剩余次数与补充');
     document.body.appendChild(pill);
     pill.addEventListener('click', open);
+    var signedIn = !!(window.DA_AUTH && typeof DA_AUTH.uid === 'function' && DA_AUTH.uid());
+    var synced = Promise.resolve();
+    /* 已登录：先把云端余额拉下来对账（首次会把本机余额迁上去） */
+    if (signedIn && window.DA_ACCESS && typeof DA_ACCESS.syncCloud === 'function') {
+      synced = DA_ACCESS.syncCloud().catch(function () {});
+    }
     ensureParts().then(function () {
       paint();
-      /* 已登录：先把云端余额拉下来对账（首次会把本机余额迁上去） */
-      if (window.DA_AUTH && typeof DA_AUTH.uid === 'function' && DA_AUTH.uid() &&
-          window.DA_ACCESS && typeof DA_ACCESS.syncCloud === 'function') {
-        DA_ACCESS.syncCloud().then(paint);
-      }
+      /* 关键：对账完成后立刻领取一次，不再等 6 秒——
+         用户经常开完页面就切走，延迟领取会让他们永远收不到。 */
+      synced.then(function () {
+        setTimeout(autoClaim, 300);
+      });
     });
     paint();
     /* 兑换/领取之后刷新一次，避免长期停在旧数字 */
@@ -364,7 +377,7 @@
     document.addEventListener('visibilitychange', function () {
       if (!document.hidden) autoClaim();
     });
-    setTimeout(autoClaim, 6000);
+    window.addEventListener('focus', function () { autoClaim(); });
   }
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', build);

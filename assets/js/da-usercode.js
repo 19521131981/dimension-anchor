@@ -146,17 +146,29 @@ window.DA_USERCODE = (function () {
     return grants().then(function (list) {
       if (!list.length) return { added: 0, count: 0 };
       var added = 0;
+      var clouds = [];
       var chain = Promise.resolve();
       list.forEach(function (g) {
         chain = chain.then(function () {
           return claim(g.id).then(function (n) {
             if (!n || !window.DA_ACCESS || typeof window.DA_ACCESS.grant !== 'function') return;
             var r = window.DA_ACCESS.grant(n, g.id);
-            if (r && r.ok) added += n;
-          });
+            if (!r) return;
+            if (r.ok) {
+              added += n;
+              if (r.cloud && typeof r.cloud.then === 'function') clouds.push(r.cloud);
+            } else if (r.reason === 'ALREADY') {
+              /* 本机已经记过：到账有效，只是不重复加、也不重复推云端 */
+              added += n;
+            }
+          }).catch(function () {});
         });
       });
-      return chain.then(function () { return { added: added, count: list.length }; });
+      return chain.then(function () {
+        return Promise.all(clouds).catch(function () {}).then(function () {
+          return { added: added, count: list.length };
+        });
+      });
     });
   }
 
