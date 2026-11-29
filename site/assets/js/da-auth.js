@@ -28,6 +28,48 @@ window.DA_AUTH = (function () {
   var cloud = null, session = null, pending = null, ready = false, inflight = false, _initP = null;
   var subs = [], countdown = 0, cdTimer = null;
   var PENDING_KEY = 'DA2_PENDING_OTP';
+  /* 会话快照：SDK 在 token 刷新失败时会清空自己的会话（Safari 上一次网络抖动就可能）。
+     这里独立留一份，页面加载时若 SDK 读出未登录但快照仍有效，就写回去恢复。 */
+  var SESSION_BACKUP = 'DA2_SESSION_BACKUP';
+  var SDK_SESSION_KEY = 'workbuddy-cloud.session.wbpk_gwulqLjj4p42vvyAlU0zBS_trGbctB22q1XHOu1O54SMyjL9w1PTrNa';
+
+  function saveBackup(sess) {
+    try {
+      if (sess && sess.accessToken && sess.refreshToken) {
+        localStorage.setItem(SESSION_BACKUP, JSON.stringify({
+          accessToken: sess.accessToken, refreshToken: sess.refreshToken,
+          expiresAt: sess.expiresAt, user: sess.user || {}, savedAt: Date.now()
+        }));
+      } else localStorage.removeItem(SESSION_BACKUP);
+    } catch (e) {}
+  }
+  function loadBackup() {
+    try {
+      var b = JSON.parse(localStorage.getItem(SESSION_BACKUP) || 'null');
+      if (!b || !b.accessToken || !b.refreshToken) return null;
+      /* 超过 24 小时的快照不再恢复——那时 refresh token 多半也失效了，
+         硬恢复只会让用户「显示已登录但什么都做不了」。 */
+      if (b.savedAt && Date.now() - Number(b.savedAt) > 86400000) return null;
+      return b;
+    } catch (e) { return null; }
+  }
+  /* 把快照写回 SDK 的存储键，仅当它现在没有有效会话时 */
+  function restoreSdkSession() {
+    try {
+      if (localStorage.getItem(SDK_SESSION_KEY)) return false;   /* SDK 里还有，别动 */
+      var b = loadBackup();
+      if (!b) return false;
+      /* access token 可能已过期，写一个未来时间让它走 SDK 的正常刷新路径；
+         refresh token 仍有效就能续上。 */
+      var sess = {
+        accessToken: b.accessToken, refreshToken: b.refreshToken,
+        expiresAt: Math.max(Number(b.expiresAt) || 0, Date.now() + 120000),
+        user: b.user || {}
+      };
+      localStorage.setItem(SDK_SESSION_KEY, JSON.stringify(sess));
+      return true;
+    } catch (e) { return false; }
+  }
 
   /* SDK 补加载：允许重试，并带时间戳绕开可能损坏的缓存副本。
      原来只尝试一次，弱网下第一次失败后就再也不试，用户只能干看着报错。 */
@@ -155,13 +197,19 @@ window.DA_AUTH = (function () {
     if (_initP) return _initP;          /* 并发调用只查一次会话 */
     var c = client();
     if (!c) { ready = true; paintChip(); return Promise.resolve(null); }
+    /* SDK 可能在刷新抖动时清掉自己的会话：先从快照恢复再读，避免误登出。 */
+    restoreSdkSession();
     _initP = c.auth.getSession().then(function (r) {
       session = (r && r.data) || null;
       ready = true;
+      saveBackup(session);
       try {
         c.auth.onAuthStateChange(function (ev, s) {
-          if (ev === 'SIGNED_OUT') session = null;
-          else if (s) session = s;
+          if (ev === 'SIGNED_OUT') {
+            /* SDK 因刷新失败自动登出：清内存态但保留快照，下次加载自动恢复。
+               真正退出走 signOut()，那里会清快照。 */
+            session = null;
+          } else if (s) { session = s; saveBackup(s); }
           notify();
         });
       } catch (e) {}
@@ -306,6 +354,7 @@ window.DA_AUTH = (function () {
         throw e;
       }
       session = (r && r.data) || null;
+      saveBackup(session);
       savePending(null);
       if (!session) throw new Error('登录没有完成，请再试一次');
       stopCountdown();
@@ -325,7 +374,7 @@ window.DA_AUTH = (function () {
     var c = client();
     if (!c) return Promise.resolve();
     return c.auth.signOut().then(function () {
-      session = null; savePending(null); stopCountdown(); notify();
+      session = null; saveBackup(null); savePending(null); stopCountdown(); notify();
     }).catch(function (e) { throw new Error(e.message || '退出失败'); });
   }
 
