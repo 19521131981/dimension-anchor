@@ -619,7 +619,12 @@ window.DA_RELAY = (function () {
       $('#jHint').textContent = '听——信号那头说话的人，像不像你心里想的那个 TA？';
     }).catch(function (e) {
       $('#jTyping').hidden = true;
-      $('#jHint').textContent = '信号翻译失败了（' + ET(e, '星海拥堵') + '）。';
+      var detail = '';
+      try { detail = (e && e.message) || JSON.stringify(e) || String(e); } catch (err) { detail = String(e); }
+      $('#jHint').innerHTML = '信号翻译失败了（' + ET(e, '星海拥堵') + '）。' +
+        '<br><span style="font-size:10px;opacity:.5;word-break:break-all">' +
+        String(detail).replace(/[<>&]/g, function (c) { return { '<': '&lt;', '>': '&gt;', '&': '&amp;' }[c]; }) +
+        '</span>';
       $('#jActs').hidden = false;
       var no = $('#jNo');
       no.querySelector('span').textContent = '重新抽一张牌，再试一次';
@@ -803,8 +808,11 @@ window.DA_RELAY = (function () {
       var err = $('#chatErr');
       /* 除了给人看的那句，把原始原因也留一行小字：
          远程排查全靠它，用户截一张图就能定位到具体是哪一步断的。 */
-      var raw = ((e && (e.name ? e.name + ' / ' : '')) + ((e && e.message) || '')).trim();
-      raw = raw.replace(/^\s*Error\s*\/\s*/, '').slice(0, 70);
+      var raw = '';
+      try {
+        raw = (e && e.message) || (typeof e === 'string' ? e : JSON.stringify(e));
+      } catch (err) { raw = String(e); }
+      raw = String(raw || '（没有返回错误原因）').slice(0, 90);
       $('#chatErrText').innerHTML = '信号在星海里中断了（' + ET(e, '未知原因') + '）' +
         (raw ? '<br><span style="font-size:10px;opacity:.55;word-break:break-all">' + raw
           .replace(/[<>&]/g, function (c) { return { '<': '&lt;', '>': '&gt;', '&': '&amp;' }[c]; }) +
