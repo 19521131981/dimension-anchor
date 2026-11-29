@@ -355,7 +355,8 @@ window.DA_RELAY = (function () {
     '7. 像真人聊天：彻底贯彻这个角色的语气、话语长度与情绪克制程度，绝不千人一面，不写流水线式的甜话套路；' +
     '可以停顿、短句、反问，也可以诚实地说出距离或迟疑，不强行哄好。\n' +
     '8. 语言干净克制、有留白：不用 emoji、网络流行语，不写舞台动作括号描写（如「（拉住你的手）」）。\n' +
-    '9. 只输出 JSON：{"text":"回复内容"}，不要 Markdown，不要解释。';
+    '9. 只输出 JSON：{"text":"回复内容"}，不要 Markdown，不要解释。' +
+    '\n5. 以下词一个都不许出现：塔罗、牌、牌面、牌意、正位、逆位、抽到、抽出、占卜、牌阵、作为AI、AI助手、大模型、语言模型、梦向、系统提示、星象注记。要表达这类意思就换说法：「牌面说」→「我感觉到」，「这张牌」→「刚才那一下」。';
 
   var INIT_SYSTEM =
     '深夜的星海信号台接通了一个未知的声音，这个声音要说今晚的第一句话。\n' +
@@ -365,7 +366,8 @@ window.DA_RELAY = (function () {
     '2. 有具体的场景与动作（窗边、雨声、刚放下的事、不完整的句子），不报名字，' +
     '不自我介绍式地罗列特征。\n' +
     '3. 语气与内容完全由星象注记决定，让它自然流露，绝不引用注记原文。\n' +
-    '4. 不提塔罗、牌、占卜、AI；只输出 JSON：{"text":"第一句话"}';
+    '4. 不提塔罗、牌、占卜、AI；只输出 JSON：{"text":"第一句话"}' +
+    '\n5. 以下词一个都不许出现：塔罗、牌、牌面、牌意、正位、逆位、抽到、抽出、占卜、牌阵、作为AI、AI助手、大模型、语言模型、梦向、系统提示、星象注记。要表达这类意思就换说法：「牌面说」→「我感觉到」，「这张牌」→「刚才那一下」。';
 
   /* ════════════ 校验：不许外露的词（分级）════════════ */
   /* BANNED 分级豁免（决策 #6 推荐方案）：被直接问到「是不是真的」时放行诚实说明。
@@ -377,14 +379,23 @@ window.DA_RELAY = (function () {
     '占卜', '牌阵', '作为 AI', '作为AI', 'AI助手', '根据设定', '大模型', '语言模型',
     '梦向', '系统提示', '星象注记'];
 
+  /* 去掉不该外露的词。宁可句子被修剪一下，也不把整条回复报废掉——
+     用户看到的应该是「TA 说话」，不是「翻译失败」。 */
+  function scrub(t) {
+    var out = String(t || '');
+    for (var i = 0; i < BANNED.length; i++) {
+      if (out.indexOf(BANNED[i]) < 0) continue;
+      /* 「这张牌/牌面/牌意」这类改成中性的说法，直接删会让句子断掉 */
+      out = out.split(BANNED[i]).join(i < 3 ? '这件事' : '');
+    }
+    return out.replace(/\s+/g, ' ').replace(/([。！？!?，、])\1+/g, '$1').trim();
+  }
   function validate(text, allowMeta) {
     var t = String(text || '').trim();
     if (!t) return '回复为空';
-    /* 420 硬截断已按规格改为 12–60 字软目标（提示词内约束），不再静默截断 */
     if (!allowMeta) {
-      for (var i = 0; i < BANNED.length; i++) {
-        if (t.indexOf(BANNED[i]) >= 0) return '回复里出现了不该外露的词：' + BANNED[i];
-      }
+      var c = scrub(t);
+      if (c && c !== t) return { cleaned: c };   /* 调用方改用清理后的版本 */
     }
     return null;
   }
@@ -396,12 +407,12 @@ window.DA_RELAY = (function () {
       '\n\n请说出今晚的第一句话。';
     return llm(INIT_SYSTEM, user, { temperature: 0.95, maxTokens: 260 }).then(function (t) {
       var j = parseJSON(t);
-      var text = j && j.text ? String(j.text).trim() : '';
+      var text = (j && j.text ? String(j.text).trim() : '') || String(t || '').trim();
       /* 通道已接通但模型返回空白：用一个不冒充本人的温和短句兜底，
          避免开场就是冷冰冰的报错；真正的通道失败（llm reject）仍走错误提示。 */
       if (!text) text = '……我在。';
       var err = validate(text);
-      if (err) throw new Error(err);
+      if (err && err.cleaned) text = err.cleaned;
       return { text: text, facts: f };
     });
   }
@@ -477,11 +488,11 @@ window.DA_RELAY = (function () {
       maxTokens: maxTokFor(lastUser)
     }).then(function (t) {
       var j = parseJSON(t);
-      var text = j && j.text ? String(j.text).trim() : '';
+      var text = (j && j.text ? String(j.text).trim() : '') || String(t || '').trim();
       /* 通道已接通但模型返回空白时的温和兜底，不冒充本人、不编造事件。 */
       if (!text) text = '……我在听。';
       var err = validate(text, truthy);
-      if (err) throw new Error(err);
+      if (err && err.cleaned) text = err.cleaned;
       return { text: text, card: { id: pick.id, rev: pick.rev } };
     });
   }
