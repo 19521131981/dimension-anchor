@@ -29,15 +29,18 @@ window.DA_AUTH = (function () {
   var subs = [], countdown = 0, cdTimer = null;
   var PENDING_KEY = 'DA2_PENDING_OTP';
 
-  /* SDK 没加载成功时补一次：本地文件优先，避免依赖外部 CDN */
-  var sdkRetry = false;
+  /* SDK 补加载：允许重试，并带时间戳绕开可能损坏的缓存副本。
+     原来只尝试一次，弱网下第一次失败后就再也不试，用户只能干看着报错。 */
+  var sdkTries = 0;
   function loadSdk() {
-    if (window.WorkBuddyCloud || sdkRetry) return;
-    sdkRetry = true;
+    if (window.WorkBuddyCloud) return;
+    if (sdkTries >= 3) return;
+    sdkTries++;
     try {
       var s = document.createElement('script');
-      s.src = 'assets/js/workbuddy-cloud-sdk.global.js?v=20261128f';
+      s.src = 'assets/js/workbuddy-cloud-sdk.global.js?v=' + Date.now();
       s.async = true;
+      s.onerror = function () { /* 下次 whenReady 轮询会再试 */ };
       document.head.appendChild(s);
     } catch (e) {}
   }
@@ -190,11 +193,27 @@ window.DA_AUTH = (function () {
     loadSdk();
     return new Promise(function (resolve) {
       var t0 = Date.now();
+      var lastTry = Date.now();
       var timer = setInterval(function () {
-        if (window.WorkBuddyCloud) { clearInterval(timer); resolve(true); }
-        else if (Date.now() - t0 > 4000) { clearInterval(timer); resolve(false); }
-      }, 120);
+        if (window.WorkBuddyCloud) { clearInterval(timer); resolve(true); return; }
+        /* 每 1.2 秒补一次，最多三轮 */
+        if (Date.now() - lastTry > 1200) { lastTry = Date.now(); loadSdk(); }
+        if (Date.now() - t0 > 6000) { clearInterval(timer); resolve(false); }
+      }, 150);
     });
+  }
+  /* 给用户和排查用的一句话现场：脚本到底哪一步没走通 */
+  function diagnose() {
+    var html = [];
+    html.push('SDK: ' + (window.WorkBuddyCloud ? '已就绪' : '未定义（已尝试 ' + sdkTries + ' 次）'));
+    var c = cfg || {};
+    html.push('endpoint: ' + (c.endpoint || '空'));
+    html.push('key: ' + (c.publishableKey ? '有' : '空'));
+    var sc = [].slice.call(document.querySelectorAll('script[src*="sdk"]'))
+      .map(function (x) { return x.src.replace(location.origin, ''); });
+    html.push('脚本: ' + (sc.length ? sc.join(' , ') : '页面未引入'));
+    html.push('UA: ' + (navigator.userAgent || '').slice(0, 60));
+    return html.join('\n');
   }
   function withClient(fn) {
     return whenReady().then(function () {
@@ -609,6 +628,6 @@ window.DA_AUTH = (function () {
     sendPhoneCode: sendPhoneCode, verifyPhoneCode: verifyPhoneCode,
     resend: resend, signOut: signOut,
     onChange: function (fn) { if (typeof fn === 'function') subs.push(fn); },
-    refresh: paintChip
+    refresh: paintChip, diagnose: diagnose
   };
 })();
