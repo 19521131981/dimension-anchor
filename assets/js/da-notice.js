@@ -145,7 +145,25 @@
     if (errCount >= 3) setTimeout(showHeal, 600);
   });
 
+
+  /* ══ 访问统计 ══════════════════════════════════════════════════════
+     每次打开页面写一条（uid 可为空），用于看实时在线与页面热度。
+     不采集任何设备信息，只记页面名与一个大致的设备档位。 */
+  function beat() {
+    try {
+      if (!window.DA_USERCODE || typeof DA_USERCODE.client !== 'function') return;
+      var c = DA_USERCODE.client();
+      if (!c || !c.database || typeof c.database.rpc !== 'function') return;
+      var page = (location.pathname.split('/').pop() || 'index').replace(/\.html$/, '') || 'index';
+      var ua = navigator.userAgent || '';
+      var dev = /iPad|Tablet/i.test(ua) ? 'tablet'
+        : (/iPhone|Android.*Mobile|Mobile/i.test(ua) ? 'phone' : 'desktop');
+      c.database.rpc('da_visit_log', { p_page: page, p_device: dev }).catch(function () {});
+    } catch (e) {}
+  }
+
   function boot() {
+    ensureParts().then(beat);
     setTimeout(run, 1200);
     if (window.DA_AUTH && typeof DA_AUTH.onChange === 'function') {
       DA_AUTH.onChange(function () { setTimeout(run, 800); });
