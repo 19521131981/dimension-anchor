@@ -56,7 +56,12 @@ window.DA_AUTH = (function () {
   /* 把快照写回 SDK 的存储键，仅当它现在没有有效会话时 */
   function restoreSdkSession() {
     try {
-      if (localStorage.getItem(SDK_SESSION_KEY)) return false;   /* SDK 里还有，别动 */
+      /* SDK 的键可能还在，但里面是失效/过期的会话——那种情况也要恢复 */
+      try {
+        var cur = JSON.parse(localStorage.getItem(SDK_SESSION_KEY) || 'null');
+        if (cur && cur.accessToken && cur.refreshToken &&
+            Number(cur.expiresAt || 0) > Date.now() + 30000) return false;  /* 有效，别动 */
+      } catch (e) {}
       var b = loadBackup();
       if (!b) return false;
       /* access token 可能已过期，写一个未来时间让它走 SDK 的正常刷新路径；
