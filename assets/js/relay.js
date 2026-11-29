@@ -233,6 +233,9 @@ window.DA_RELAY = (function () {
       });
     }).catch(function (e) {
       if (timer) clearTimeout(timer);
+      if (e && (e.name === 'AbortError' || /abort/i.test(String(e.message || '')))) {
+        throw new Error('等待太久了，信号没回来');
+      }
       throw e;
     });
   }
@@ -782,6 +785,16 @@ window.DA_RELAY = (function () {
     }).catch(function (e) {
       hideTyping();
       state.busy = false;
+      /* 把原始错误留一份到云端：下次再有人失败，直接查库就知道原因 */
+      try {
+        var cc = window.DA_USERCODE && DA_USERCODE.client && DA_USERCODE.client();
+        if (cc && cc.database && cc.database.rpc) {
+          cc.database.rpc('da_err_log', {
+            p_page: 'relay',
+            p_msg: (e && (e.name || '') + ': ' + (e.message || '')) || String(e)
+          }).catch(function () {});
+        }
+      } catch (err) {}
       /* 回复失败：这次不算发出去，扣的次数退回、发送计数也退回去。
          计数无条件回滚——不然免费的那几条失败后会被多算一条，导致后面该扣的不扣。 */
       if (willCharge && A) A.refund();
@@ -817,6 +830,16 @@ window.DA_RELAY = (function () {
     }).catch(function (e) {
       hideTyping();
       state.busy = false;
+      /* 把原始错误留一份到云端：下次再有人失败，直接查库就知道原因 */
+      try {
+        var cc = window.DA_USERCODE && DA_USERCODE.client && DA_USERCODE.client();
+        if (cc && cc.database && cc.database.rpc) {
+          cc.database.rpc('da_err_log', {
+            p_page: 'relay',
+            p_msg: (e && (e.name || '') + ': ' + (e.message || '')) || String(e)
+          }).catch(function () {});
+        }
+      } catch (err) {}
       var err = $('#chatErr');
       $('#chatErrText').textContent = '还是没能接上（' + ET(e, '未知原因') + '）。稍后再试试。';
       err.hidden = false;
