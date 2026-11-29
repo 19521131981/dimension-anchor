@@ -1000,20 +1000,30 @@
     A.consume();
     refreshPremium();
 
-    var P = window.DA_PREMIUM;
-    if (!P || typeof P.askDirect !== 'function') { localAnswer(q); finish(); return; }
-    P.askDirect(fullContext(chapterKey, q, feedback)).then(function (j) {
+    /* 追问一律由 DeepSeek 生成（/api/ask）；失败如实告知，退回次数，
+       不再用本地规则引擎冒充回答。 */
+    if (!window.DA_AI || typeof window.DA_AI.ask !== 'function') {
+      if (window.DA_ACCESS && DA_ACCESS.refund) DA_ACCESS.refund();
+      pushBot('星语暂时没有接上，这次没有扣次数。请稍后再问。', '观测站');
+      finish(); return;
+    }
+    window.DA_AI.ask({ session: state.session, link: state.link, profileId: (state.link || {}).profileId || '',
+      supp: state.supp.map(function (x) { return { slot: x.slot, name: x.cn, orient: x.reversed ? '逆位' : '正位', question: x.question || '' }; }),
+      history: state.thread.filter(function (t) { return t.role === 'user'; }).map(function (t, i) {
+        var a = state.thread.filter(function (x) { return x.role === 'bot'; })[i];
+        return { q: t.text, a: a ? a.text : '' };
+      })
+    }, q).then(function (j) {
       if (!j || !j.text) throw new Error('EMPTY_ANSWER');
       if (window.DA_ACCESS && typeof window.DA_ACCESS.settle === 'function') window.DA_ACCESS.settle();
       pushBot(j.text, '观测站 · 深度探索', true);
       state.thread.push({ role: 'bot', text: j.text, at: Date.now() });
       state.source = 'ai';
       S.flip();
-    }).catch(function () {
-      /* 网络异常才回落到本地推演，并退回刚才占用的次数 */
+    }).catch(function (e) {
       if (window.DA_ACCESS && typeof window.DA_ACCESS.refund === 'function') window.DA_ACCESS.refund();
       refreshPremium();
-      localAnswer(q);
+      pushBot('星语这次没能回答（' + ((e && e.message) || '稍后再试') + '）。本次没有扣次数。', '观测站');
     }).then(finish);
 
     function finish() {
@@ -1026,14 +1036,6 @@
     }
   }
 
-  function localAnswer(q) {
-    var lastSupp = state.supp.length ? state.supp[state.supp.length - 1] : null;
-    var blocks = RD.answer(q, { cards: placed(), core: state.result.core, supp: lastSupp });
-    var text = (blocks || []).map(function (b) { return b.x || ''; }).filter(Boolean).join('\n\n');
-    pushBot(text, '观测站 · 本地推演');
-    state.thread.push({ role: 'bot', text: text, at: Date.now() });
-    S.flip();
-  }
 
   /* 补充牌：一张，真实落进牌阵，不替换原牌 */
   function drawSupp() {
@@ -1119,6 +1121,62 @@
     var b = $('srcBtn');
     b.innerHTML = '<span class="src__dot" aria-hidden="true"></span>' + esc(label);
     b.classList.toggle('is-busy', !!busy);
+  }
+
+  /* ══ 强制 DeepSeek 生成（解读唯一来源）════════════════════════
+     用户要求：关系分析、TA 想对你说的话，一律由 DeepSeek 生成；
+     本地规则引擎不再作为解读来源。新解读先生成再落盘，失败重试 3 次，
+     仍失败如实告知，不把本地模板写成解读存档。 */
+  function forceGenerate() {
+    if (state.busy || state.archiveReadOnly) return;
+    if (state.displaySource === 'ai') return;       /* 已有 DeepSeek 成稿 */
+    state.busy = true;
+    setSrc('正在接通星语…', true);
+    var tries = 0;
+    function attempt() {
+      tries++;
+      return AI.interpret(ctxOf()).then(function (j) {
+        var n = mergeAI(j.chapters);
+        if (!n) throw new Error('没有可用章节');
+        state.originalSource = 'ai';
+        state.contentStatus = 'ai_complete';
+        state.displaySource = 'ai';
+        state.source = 'ai';
+        state.model = j.model || AI.state.model;
+        /* 已有本地临时存档时，把它升级成 DeepSeek 版；原本没有就直接落盘 */
+        if (state.record && !state.record.deepened) {
+          state.record = ST.readings.patch(state.record.id, {
+            chapters: clone(state.result.chapters),
+            source: 'ai', version: 'ai-' + (j.model || 'deepseek')
+          }) || state.record;
+        }
+        setSrc('DeepSeek 生成');
+        renderTabs(); renderHero(); renderRows(); renderTail(); renderSummary();
+        toast('解读与 TA 的话都已由 DeepSeek 生成。');
+        try { console.log('[interpret] ai_normal · chapters=' + n + ' · model=' + state.model); } catch (e) {}
+        state.busy = false;
+        S.complete();
+      }).catch(function (e) {
+        if (tries < 3) {
+          setSrc('星语还在路上，重试 ' + tries + '/3…', true);
+          return attempt();
+        }
+        state.busy = false;
+        setSrc('生成失败，请重试');
+        AI.state.lastError = (e && e.message) || '生成失败';
+        /* 不写本地解读进档案；把空壳记录删掉，避免下次打开显示假解读 */
+        if (state.record && state.record.source !== 'ai') {
+          try { ST.readings.remove(state.record.id); } catch (e2) {}
+          state.record = null;
+        }
+        try { console.warn('[interpret] ai_failed after 3 attempts'); } catch (e2) {}
+        var box = $('aiFail');
+        if (box) box.hidden = false;
+        var sp = $('split'); if (sp) sp.hidden = true;
+        var em = $('empty'); if (em) em.hidden = true;
+      });
+    }
+    return attempt();
   }
 
   /* ══ AI 升级 ═══════════════════════════════════════════════ */
@@ -1559,12 +1617,9 @@
 
     setSrc(state.displaySource === 'ai' ? 'DeepSeek 生成' : '本地推演');
 
-    AI.probe().then(function (s) {
-      /* 展示来源只由「原始 source + 内容完整性」决定，探活不得改写它 */
-      if (state.displaySource === 'ai') { setSrc('深读完成'); return; }
-      if (!s.ok || state.archiveReadOnly) { setSrc('本地推演'); return; }
-      upgrade();
-    });
+    /* 解读一律由 DeepSeek 生成：打开页面就强制生成，不再先显示本地模板 */
+    if (state.displaySource === 'ai') setSrc('深读完成');
+    else forceGenerate();
   }
 
   function showEmpty() {
@@ -1584,6 +1639,15 @@
   }
 
   function bindGlobal() {
+    var retry = $('aiFailRetry');
+    if (retry && !retry.__bound) {
+      retry.__bound = true;
+      retry.addEventListener('click', function () {
+        var box = $('aiFail'); if (box) box.hidden = true;
+        var sp = $('split'); if (sp) sp.hidden = false;
+        forceGenerate();
+      });
+    }
     ['pointerdown', 'keydown'].forEach(function (ev) {
       window.addEventListener(ev, function once() {
         S.unlock();

@@ -60,40 +60,46 @@ module.exports = async function (req, res) {
       { role: 'user', content: prompt.user }
     ], { temperature: 0.92, maxTokens: 4096 });
 
-    const parsed = CORE.parseJSON(r.text);
-    if (!parsed || !Array.isArray(parsed.chapters)) {
-      res.status(200).json({ ok: false, error: '输出结构无法解析，已保留本地推演', model: r.model });
-      return;
-    }
-    const chapters = CORE.normalizeChapters(parsed.chapters);
-    let audit = CORE.auditChapters(chapters, ctx);
-    let usage = r.usage, model = r.model, chaptersOut = chapters;
-    /* 带反馈的一次重试：拒因反馈给模型重新生成；仍不合格才回落本地 */
-    if (audit.reject && audit.reject.length) {
-      console.log('[da-audit] reject:', JSON.stringify(audit.reject));
-      const fb = '【上一稿被拒，原因：' + audit.reject.join('；') +
-        '。请严格按输出要求重新生成——尤其注意 quote6 必须在 100–150 字，逐张牌每张 40–60 字。】';
-      const r2 = await callModel([
-        { role: 'system', content: prompt.system },
-        { role: 'user', content: prompt.user },
-        { role: 'assistant', content: r.text },
-        { role: 'user', content: fb }
-      ], { temperature: 0.92, maxTokens: 4096 });
-      usage = r2.usage || usage; model = r2.model || model;
-      const ch2 = CORE.normalizeChapters(CORE.parseJSON(r2.text));
-      const a2 = CORE.auditChapters(ch2, ctx);
-      if (!a2.reject.length) { chaptersOut = ch2; audit = a2; }
-      else {
-        console.log('[da-audit] retry-reject:', JSON.stringify(a2.reject));
-        res.status(200).json({ ok: false, error: '输出未通过确定性校验（' + a2.reject[0] + '），已保留本地推演', model: model, usage: usage });
-        return;
+    /* 解读必须由 DeepSeek 生成：解析失败 / 审校不通过都带拒因重试，
+       最多 3 次。绝不返回「保留本地推演」让前端用规则引擎顶替。 */
+    let last = r, chaptersOut = null, audit = null, rejects = [];
+    let msgs = [
+      { role: 'system', content: prompt.system },
+      { role: 'user', content: prompt.user }
+    ];
+    for (let attempt = 0; attempt < 3; attempt++) {
+      const rr = attempt === 0 ? r : await callModel(msgs, { temperature: 0.92, maxTokens: 4096 });
+      last = rr;
+      const parsed = CORE.parseJSON(rr.text);
+      if (!parsed || !Array.isArray(parsed.chapters)) {
+        rejects.push('第' + (attempt + 1) + '次输出结构无法解析');
+      } else {
+        const ch = CORE.normalizeChapters(parsed.chapters);
+        const a = CORE.auditChapters(ch, ctx);
+        if (!a.reject || !a.reject.length) {
+          chaptersOut = ch; audit = a; break;
+        }
+        rejects.push(a.reject.join('；'));
       }
+      console.log('[da-audit] attempt ' + (attempt + 1) + ' reject:', rejects[rejects.length - 1]);
+      if (attempt < 2) {
+        msgs = msgs.concat([
+          { role: 'assistant', content: rr.text },
+          { role: 'user', content: '【上一稿未通过，原因：' + rejects[rejects.length - 1] +
+            '。请严格按输出要求重新生成：voice 的 quote6 必须 100–150 字，' +
+            'analysis 里每张牌单独一段、每张 40–60 字，只输出 JSON。】' }
+        ]);
+      }
+    }
+    if (!chaptersOut) {
+      res.status(200).json({ ok: false, error: '解读生成未通过校验（' + rejects[0] + '），请重试', attempts: 3, model: last && last.model });
+      return;
     }
     if (audit.warns && audit.warns.length) {
       console.log('[da-audit] warns:', JSON.stringify(audit.warns));
     }
     res.status(200).json({
-      ok: true, model: model, usage: usage,
+      ok: true, model: last && last.model, usage: last && last.usage,
       chapters: chaptersOut,
       auditWarns: audit.warns || []
     });
