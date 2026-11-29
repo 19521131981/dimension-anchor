@@ -35,37 +35,79 @@ window.DA_AUTH = (function () {
   /* 快照最多保留 7 天。刷新令牌通常比 access token 长寿得多，24 小时太短，
      用户隔两天再来就要重新收验证码。 */
   var BACKUP_TTL = 7 * 86400000;
+  var COOKIE_KEY = 'DA2_SESSION';
+  var COOKIE_TTL = 30 * 86400;
+
+  /* 快照再写一份到「主域名 Cookie」：
+     · www.dimanchor.xyz 与 dimanchor.xyz 共用一份登录态（localStorage 不共用）
+     · 部分手机浏览器清站点数据时 Cookie 比 localStorage 更稳
+     · 服务端拿不到它（只是普通 JS Cookie），权限仍然由云端 refresh token 决定 */
+  function writeCookie(raw) {
+    try {
+      var parts = ['path=/', 'max-age=' + COOKIE_TTL, 'SameSite=Lax', 'Secure'];
+      if (/^www\.dimanchor\.xyz$/.test(location.hostname) || location.hostname === 'dimanchor.xyz')
+        parts.push('Domain=dimanchor.xyz');
+      /* 先 base64 再 URL 编码：直接 encodeURIComponent(JSON) 会膨胀近三倍，
+         JWT 会话很容易超过浏览器 4KB 的 Cookie 上限。 */
+      document.cookie = COOKIE_KEY + '=' + encodeURIComponent(btoa(raw)) + '; ' + parts.join('; ');
+    } catch (e) {}
+  }
+  function readCookie() {
+    try {
+      var m = document.cookie.match(new RegExp('(?:^|;\\s*)' + COOKIE_KEY + '=([^;]*)'));
+      return m ? atob(decodeURIComponent(m[1])) : '';
+    } catch (e) { return ''; }
+  }
+  function eraseCookie() {
+    try {
+      var parts = ['path=/', 'max-age=0', 'SameSite=Lax', 'Secure'];
+      if (/^www\.dimanchor\.xyz$/.test(location.hostname) || location.hostname === 'dimanchor.xyz')
+        parts.push('Domain=dimanchor.xyz');
+      document.cookie = COOKIE_KEY + '=; ' + parts.join('; ');
+    } catch (e) {}
+  }
 
   function saveBackup(sess) {
     try {
       if (sess && sess.accessToken && sess.refreshToken) {
         var old = {};
         try { old = JSON.parse(localStorage.getItem(SESSION_BACKUP) || '{}') || {}; } catch (e) {}
-        localStorage.setItem(SESSION_BACKUP, JSON.stringify({
+        var json = JSON.stringify({
           accessToken: sess.accessToken, refreshToken: sess.refreshToken,
           expiresAt: sess.expiresAt, user: sess.user || {}, savedAt: Date.now(),
           /* 连续两次刷新失败就别再恢复了，否则会「显示已登录但什么都做不了」 */
           fails: 0, lastUser: old.lastUser || ''
-        }));
-      } else localStorage.removeItem(SESSION_BACKUP);
+        });
+        localStorage.setItem(SESSION_BACKUP, json);
+        writeCookie(json);
+      } else {
+        localStorage.removeItem(SESSION_BACKUP);
+        eraseCookie();
+      }
     } catch (e) {}
   }
   function loadBackup() {
     try {
-      var b = JSON.parse(localStorage.getItem(SESSION_BACKUP) || 'null');
+      var raw = localStorage.getItem(SESSION_BACKUP) || readCookie();
+      var b = JSON.parse(raw || 'null');
       if (!b || !b.accessToken || !b.refreshToken) return null;
       if (b.fails >= 2) return null;
       if (b.savedAt && Date.now() - Number(b.savedAt) > BACKUP_TTL) return null;
+      /* Cookie 里读到但 localStorage 没了：补回去，下次 SDK 直接能用 */
+      if (!localStorage.getItem(SESSION_BACKUP)) localStorage.setItem(SESSION_BACKUP, raw);
       return b;
     } catch (e) { return null; }
   }
   /* SDK 明确判定 refresh token 失效时，记一次失败；两次后停止恢复 */
   function markBackupFailed() {
     try {
-      var b = JSON.parse(localStorage.getItem(SESSION_BACKUP) || 'null');
+      var raw = localStorage.getItem(SESSION_BACKUP) || readCookie();
+      var b = JSON.parse(raw || 'null');
       if (!b) return;
       b.fails = Number(b.fails || 0) + 1;
-      localStorage.setItem(SESSION_BACKUP, JSON.stringify(b));
+      var s = JSON.stringify(b);
+      localStorage.setItem(SESSION_BACKUP, s);
+      writeCookie(s);
     } catch (e) {}
   }
   /* 把快照写回 SDK 的存储键，仅当它现在没有有效会话时 */
