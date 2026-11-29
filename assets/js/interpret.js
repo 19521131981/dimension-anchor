@@ -641,8 +641,8 @@
       '<p class="m-sub">' +
         '关系分析顺着这次的牌与你们的故事写成，TA 的话按 TA 的性格与你们的连接接通；牌面始终来自这一次真实抽出的牌' +
       '</p>' +
-      '<div class="m-pos"><b>解读通道：' + (ok ? '星语深读 · DeepSeek' : 'DeepSeek 未接通') + '</b>' +
-        (ok ? '' : '<br>说明：' + esc(AI.state.lastError || '解读与 TA 的话都由 DeepSeek 生成，通道暂未接通')) +
+      '<div class="m-pos"><b>解读通道：' + (ok ? '星语深读' : '星语深读暂未接通') + '</b>' +
+        (ok ? '' : '<br>说明：' + esc(AI.state.lastError || '星空通道暂未接通，稍后再试')) +
         '<br><b>TA 的传讯：' + (state.voiceEnhanced ? 'TA 的声音已清晰接通' : '已接通（登录可听得更清楚）') + '</b></div>' +
       '<div class="m-sec"><h4>两种声音，两种口吻</h4><p>关系分析是占卜视角：以这次抽出的牌为依据，结合你填写的角色与故事，看你们之间的现状、张力与走向。TA 的话是跨次元传讯：以牌为通道，顺着你填写的角色性格、说话方式与这次的连接，让 TA 把心里的话说给你听。两段口吻不同，是因为它们本来就在做两件事——一段陪你看清，一段陪你靠近。</p></div>' +
       '<div class="m-sec"><h4>解读所依据的内容（仅这些）</h4>' +
@@ -1150,9 +1150,8 @@
             source: 'ai', version: 'ai-' + (j.model || 'deepseek')
           }) || state.record;
         }
-        setSrc('DeepSeek 生成');
+        setSrc('深读已接通');
         renderTabs(); renderHero(); renderRows(); renderTail(); renderSummary();
-        toast('解读与 TA 的话都已由 DeepSeek 生成。');
         try { console.log('[interpret] ai_normal · chapters=' + n + ' · model=' + state.model); } catch (e) {}
         state.busy = false;
         S.complete();
@@ -1615,7 +1614,7 @@
     bindGlobal();
     bind();
 
-    setSrc(state.displaySource === 'ai' ? 'DeepSeek 生成' : '本地推演');
+    setSrc(state.displaySource === 'ai' ? '深读已接通' : '本地推演');
 
     /* 解读一律由 DeepSeek 生成：打开页面就强制生成，不再先显示本地模板 */
     if (state.displaySource === 'ai') setSrc('深读完成');

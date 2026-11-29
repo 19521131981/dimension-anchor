@@ -668,10 +668,18 @@ window.DA_AUTH = (function () {
         '" data-av="' + a.k + '" aria-label="' + a.label + '头像" title="' + a.label + '">' + a.t + '</button>';
     }).join('');
 
-    b.title.textContent = '已登录';
+    b.title.textContent = '用户中心';
     b.body.innerHTML =
       '<p class="auth__lead">这封信柜属于 <b>' + esc(name() || '你') + '</b>' + (id ? '（' + esc(id) + '）' : '') + '。</p>' +
       '<p class="hint">之后收到的信都会存进这个账号，任何设备登录都能读到。</p>' +
+      '<div class="auth__mycode">' +
+        '<p class="auth__mycode-h">我的专属编码</p>' +
+        '<div class="auth__mycode-row">' +
+          '<b id="authMyCode">读取中…</b>' +
+          '<button class="btn btn--quiet" type="button" id="authMyCodeCopy">复制</button>' +
+        '</div>' +
+        '<p class="auth__mycode-tip">付款备注写这个编码 + 次数，每天统一发放。</p>' +
+      '</div>' +
       '<div class="auth__profile">' +
         '<p class="auth__profile-h">个人资料 <em>选填 · 只保存在这台设备</em></p>' +
         '<div class="field"><label for="authNick">想让我怎么称呼你</label>' +
@@ -700,6 +708,39 @@ window.DA_AUTH = (function () {
       saveProfile({ nickname: nick, avatar: chosen });
       toast('资料已保存');
       viewAccount();
+    });
+
+    /* 专属编码：用户中心里直接可见。DA_USERCODE 只在部分页面加载，
+       这里优先用它拿"DA-XXXXXX"的漂亮格式，缺组件时退回服务端 RPC。 */
+    var codeEl = b.body.querySelector('#authMyCode');
+    var copyBtn = b.body.querySelector('#authMyCodeCopy');
+    var prettyCode = '';
+    function showCode(raw) {
+      if (!raw) { codeEl.textContent = '暂时取不到，稍后再试'; return; }
+      var pretty = (window.DA_USERCODE && DA_USERCODE.pretty)
+        ? DA_USERCODE.pretty(raw) : raw;
+      prettyCode = pretty;
+      codeEl.textContent = pretty;
+      copyBtn.disabled = false;
+    }
+    copyBtn.disabled = true;
+    var codePromise;
+    if (window.DA_USERCODE && DA_USERCODE.ensureCode) codePromise = DA_USERCODE.ensureCode();
+    else if (client && client) {
+      codePromise = client.rpc ? client.rpc('da_my_code').then(function (r) { return r && r.data || ''; }) : Promise.resolve('');
+    } else codePromise = Promise.resolve('');
+    Promise.resolve(codePromise).then(showCode).catch(function () { showCode(''); });
+    copyBtn.addEventListener('click', function () {
+      if (!prettyCode) return;
+      try {
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(prettyCode).then(function () { toast('编码已复制'); });
+        } else {
+          var ta = document.createElement('textarea');
+          ta.value = prettyCode; document.body.appendChild(ta); ta.select();
+          document.execCommand('copy'); ta.remove(); toast('编码已复制');
+        }
+      } catch (e) { toast('复制失败，请手动记下：' + prettyCode); }
     });
 
     var out = b.foot.querySelector('#authOut');
@@ -774,16 +815,31 @@ window.DA_AUTH = (function () {
       else nav.appendChild(chip);
     }
     chip.classList.toggle('is-in', !!uid());
-    chip.innerHTML = uid()
-      ? '<i class="dot"></i>' + esc(name() || '通行证')
-      : '<i class="dot"></i>通行证';
-    chip.title = uid() ? '已登录 · 点击查看' : '手机号 / 邮箱登录，跨设备保存信件';
+    chip.innerHTML = '<i class="dot"></i>用户中心';
+    chip.title = uid() ? '用户中心 · 查看编码与资料' : '用户中心 · 手机号 / 邮箱登录';
+  }
+
+  /* 粉色头像旁加一行可见文字「用户中心」，让用户找得到入口。
+     只在大厅/首页那颗 #avatarBtn 上加；其他页的 .nav__auth 胶囊本身就有字。
+     用 JS 插入而不改各页 HTML：两页共用一份逻辑，桌面/手机布局都不受影响。 */
+  function labelAvatar() {
+    var btn = document.getElementById('avatarBtn');
+    if (!btn || btn.parentNode.querySelector('.avatar__label')) return;
+    var wrap = document.createElement('span');
+    wrap.className = 'avatar__label';
+    wrap.textContent = '用户中心';
+    wrap.setAttribute('aria-hidden', 'true');
+    btn.parentNode.insertBefore(wrap, btn.nextSibling);
   }
 
   /* 每个页面落地就恢复一次会话：原来只有大厅/传讯/付费组件会调 init，
      其他页面点通行证时 session 还是空的，用户被迫反复登录。 */
-  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', function () { init(); });
-  else init();
+  function boot() {
+    try { labelAvatar(); } catch (e) {}
+    init();
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot);
+  else boot();
 
   return {
     init: init, client: client, open: open, close: close,
