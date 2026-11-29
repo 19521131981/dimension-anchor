@@ -144,6 +144,9 @@ window.DA_AUTH = (function () {
     paintChip();
   }
 
+  /* 脚本一落地就预热 SDK，别等用户点了才下载 */
+  if (!window.WorkBuddyCloud) loadSdk();
+
   function init() {
     if (ready) return Promise.resolve(session);
     if (_initP) return _initP;          /* 并发调用只查一次会话 */
@@ -178,13 +181,35 @@ window.DA_AUTH = (function () {
     return s || '出了点问题，再试一次';
   }
 
+  /* ── 等云端组件就绪 ─────────────────────────────────────────
+     本地 SDK 70KB，弱网下要一两秒。用户往往在页面刚打开就点发送，
+     这时 WorkBuddyCloud 还没定义，直接报「未加载完」会把人挡在门外。
+     这里等最多 4 秒，期间自己补一次加载，真的加载失败才提示。 */
+  function whenReady() {
+    if (window.WorkBuddyCloud) return Promise.resolve(true);
+    loadSdk();
+    return new Promise(function (resolve) {
+      var t0 = Date.now();
+      var timer = setInterval(function () {
+        if (window.WorkBuddyCloud) { clearInterval(timer); resolve(true); }
+        else if (Date.now() - t0 > 4000) { clearInterval(timer); resolve(false); }
+      }, 120);
+    });
+  }
+  function withClient(fn) {
+    return whenReady().then(function () {
+      var c = client();
+      if (!c) throw new Error('网络有点慢，云端还没接通。再点一次，或刷新页面');
+      return fn(c);
+    });
+  }
+
   /* ── 发送验证码 ───────────────────────────────────────────── */
   function sendCode(mail) {
-    var c = client();
-    if (!c) return Promise.reject(new Error(noClientReason()));
-    if (inflight) return Promise.reject(new Error('正在发送，请稍候'));
-    inflight = true;
-    return c.auth.sendOtp({ email: mail }).then(function (r) {
+    return withClient(function (c) {
+      if (inflight) throw new Error('正在发送，请稍候');
+      inflight = true;
+      return c.auth.sendOtp({ email: mail }).then(function (r) {
       inflight = false;
       if (r && r.error) throw new Error(r.error.message || '验证码发送失败');
       var d = (r && r.data) || {};
@@ -192,26 +217,26 @@ window.DA_AUTH = (function () {
         channel: 'email', email: mail,
         verificationId: d.verificationId, isExistingUser: d.isExistingUser, at: Date.now()
       });
-      startCountdown(60);
-      return pending;
-    }).catch(function (e) { inflight = false; throw e; });
+        startCountdown(60);
+        return pending;
+      }).catch(function (e) { inflight = false; throw e; });
+    });
   }
 
   function verifyCode(token) {
-    var c = client();
-    if (!c) return Promise.reject(new Error(noClientReason()));
-    var p = pending || loadPending();
-    if (!p || p.channel !== 'email') return Promise.reject(new Error('请先获取验证码'));
-    return finish(c, { email: p.email, verificationId: p.verificationId, isExistingUser: !!p.isExistingUser, token: token });
+    return withClient(function (c) {
+      var p = pending || loadPending();
+      if (!p || p.channel !== 'email') throw new Error('请先获取验证码');
+      return finish(c, { email: p.email, verificationId: p.verificationId, isExistingUser: !!p.isExistingUser, token: token });
+    });
   }
 
   /* ── 手机号分支（复用同一 client / pending / session / notify）───── */
   function sendPhoneCode(tel) {
-    var c = client();
-    if (!c) return Promise.reject(new Error(noClientReason()));
-    if (inflight) return Promise.reject(new Error('正在发送，请稍候'));
-    inflight = true;
-    return c.auth.sendOtp({ phone: tel }).then(function (r) {
+    return withClient(function (c) {
+      if (inflight) throw new Error('正在发送，请稍候');
+      inflight = true;
+      return c.auth.sendOtp({ phone: tel }).then(function (r) {
       inflight = false;
       if (r && r.error) throw new Error(r.error.message || '验证码发送失败');
       var d = (r && r.data) || {};
@@ -219,17 +244,18 @@ window.DA_AUTH = (function () {
         channel: 'phone', phone: tel,
         verificationId: d.verificationId, isExistingUser: d.isExistingUser, at: Date.now()
       });
-      startCountdown(60);
-      return pending;
-    }).catch(function (e) { inflight = false; throw e; });
+        startCountdown(60);
+        return pending;
+      }).catch(function (e) { inflight = false; throw e; });
+    });
   }
 
   function verifyPhoneCode(token) {
-    var c = client();
-    if (!c) return Promise.reject(new Error(noClientReason()));
-    var p = pending || loadPending();
-    if (!p || p.channel !== 'phone') return Promise.reject(new Error('请先获取验证码'));
-    return finish(c, { phone: p.phone, verificationId: p.verificationId, isExistingUser: !!p.isExistingUser, token: token });
+    return withClient(function (c) {
+      var p = pending || loadPending();
+      if (!p || p.channel !== 'phone') throw new Error('请先获取验证码');
+      return finish(c, { phone: p.phone, verificationId: p.verificationId, isExistingUser: !!p.isExistingUser, token: token });
+    });
   }
 
   /* 提交只用保存下来的挑战：绝不在这里重发，也就不会「再走一遍」 */
