@@ -55,20 +55,23 @@ export default async function handler(req, res) {
     else if (req.body && typeof req.body === 'object') body = JSON.stringify(req.body);
   }
 
-  /* 上游（云服务）偶发抖动会抛异常或返回 5xx，导致登录/验证码失败。
-     超时 12 秒，最多试 3 次；写操作也重试（验证码发送有服务端去重，
-     且失败时通常根本没到上游，重试是安全的）。 */
+  /* 读请求可以放心重试；写请求（尤其是发验证码）绝不重试：
+     上游可能已经发出短信/邮件，只是回包超时，再试一次就会触发
+     「一分钟只能发一条」的限流，用户反而更收不到码。 */
+  const safeMethod = req.method === 'GET' || req.method === 'HEAD';
+  const maxTries = safeMethod ? 3 : 1;
+  const timeoutMs = safeMethod ? 12000 : 20000;
   let upstream = null, buf = null, lastErr = null;
-  for (let i = 0; i < 3; i++) {
+  for (let i = 0; i < maxTries; i++) {
     try {
       const ctrl = new AbortController();
-      const timer = setTimeout(() => ctrl.abort(), 12000);
+      const timer = setTimeout(() => ctrl.abort(), timeoutMs);
       const r = await fetch(target.toString(), {
         method: req.method, headers, body, redirect: 'manual', signal: ctrl.signal
       });
       buf = Buffer.from(await r.arrayBuffer());
       clearTimeout(timer);
-      if (r.status >= 500 && i < 2) {   /* 5xx 才重试；4xx 是明确拒绝 */
+      if (r.status >= 500 && i < maxTries - 1) {   /* 5xx 才重试；4xx 是明确拒绝 */
         lastErr = new Error('upstream ' + r.status);
         await new Promise(res => setTimeout(res, 250 * (i + 1)));
         continue;
@@ -78,7 +81,7 @@ export default async function handler(req, res) {
       break;
     } catch (e) {
       lastErr = e;
-      if (i < 2) await new Promise(res => setTimeout(res, 250 * (i + 1)));
+      if (i < maxTries - 1) await new Promise(res => setTimeout(res, 250 * (i + 1)));
     }
   }
   if (!upstream) {

@@ -32,13 +32,20 @@ window.DA_AUTH = (function () {
      这里独立留一份，页面加载时若 SDK 读出未登录但快照仍有效，就写回去恢复。 */
   var SESSION_BACKUP = 'DA2_SESSION_BACKUP';
   var SDK_SESSION_KEY = 'workbuddy-cloud.session.wbpk_gwulqLjj4p42vvyAlU0zBS_trGbctB22q1XHOu1O54SMyjL9w1PTrNa';
+  /* 快照最多保留 7 天。刷新令牌通常比 access token 长寿得多，24 小时太短，
+     用户隔两天再来就要重新收验证码。 */
+  var BACKUP_TTL = 7 * 86400000;
 
   function saveBackup(sess) {
     try {
       if (sess && sess.accessToken && sess.refreshToken) {
+        var old = {};
+        try { old = JSON.parse(localStorage.getItem(SESSION_BACKUP) || '{}') || {}; } catch (e) {}
         localStorage.setItem(SESSION_BACKUP, JSON.stringify({
           accessToken: sess.accessToken, refreshToken: sess.refreshToken,
-          expiresAt: sess.expiresAt, user: sess.user || {}, savedAt: Date.now()
+          expiresAt: sess.expiresAt, user: sess.user || {}, savedAt: Date.now(),
+          /* 连续两次刷新失败就别再恢复了，否则会「显示已登录但什么都做不了」 */
+          fails: 0, lastUser: old.lastUser || ''
         }));
       } else localStorage.removeItem(SESSION_BACKUP);
     } catch (e) {}
@@ -47,11 +54,19 @@ window.DA_AUTH = (function () {
     try {
       var b = JSON.parse(localStorage.getItem(SESSION_BACKUP) || 'null');
       if (!b || !b.accessToken || !b.refreshToken) return null;
-      /* 超过 24 小时的快照不再恢复——那时 refresh token 多半也失效了，
-         硬恢复只会让用户「显示已登录但什么都做不了」。 */
-      if (b.savedAt && Date.now() - Number(b.savedAt) > 86400000) return null;
+      if (b.fails >= 2) return null;
+      if (b.savedAt && Date.now() - Number(b.savedAt) > BACKUP_TTL) return null;
       return b;
     } catch (e) { return null; }
+  }
+  /* SDK 明确判定 refresh token 失效时，记一次失败；两次后停止恢复 */
+  function markBackupFailed() {
+    try {
+      var b = JSON.parse(localStorage.getItem(SESSION_BACKUP) || 'null');
+      if (!b) return;
+      b.fails = Number(b.fails || 0) + 1;
+      localStorage.setItem(SESSION_BACKUP, JSON.stringify(b));
+    } catch (e) {}
   }
   /* 把快照写回 SDK 的存储键，仅当它现在没有有效会话时 */
   function restoreSdkSession() {
@@ -157,14 +172,16 @@ window.DA_AUTH = (function () {
   function savePending(p) {
     pending = p;
     try {
-      if (p) sessionStorage.setItem(PENDING_KEY, JSON.stringify(p));
-      else sessionStorage.removeItem(PENDING_KEY);
+      /* 放 localStorage：微信/外链浏览器偶尔会换 tab 或恢复页面，
+         sessionStorage 一关就没，用户就永远回不到输码页。30 分钟自动过期。 */
+      if (p) localStorage.setItem(PENDING_KEY, JSON.stringify(p));
+      else localStorage.removeItem(PENDING_KEY);
     } catch (e) {}
   }
   function loadPending() {
     if (pending) return pending;
     try {
-      var raw = sessionStorage.getItem(PENDING_KEY);
+      var raw = localStorage.getItem(PENDING_KEY);
       if (!raw) return null;
       var p = JSON.parse(raw);
       if (!p || !p.verificationId || !p.channel) return null;
@@ -207,13 +224,16 @@ window.DA_AUTH = (function () {
     _initP = c.auth.getSession().then(function (r) {
       session = (r && r.data) || null;
       ready = true;
-      saveBackup(session);
+      /* 瞬时读不到会话（网络抖动 / SDK 还没刷新完）不能把快照擦掉，
+         否则下一次打开就真的要重新收验证码了。只有显式退出才清快照。 */
+      if (session) saveBackup(session);
       try {
         c.auth.onAuthStateChange(function (ev, s) {
           if (ev === 'SIGNED_OUT') {
-            /* SDK 因刷新失败自动登出：清内存态但保留快照，下次加载自动恢复。
-               真正退出走 signOut()，那里会清快照。 */
+            /* SDK 因刷新失败自动登出：清内存态，记一次失败；
+               第一次仍保留快照供下次恢复，连续两次则不再硬恢复。 */
             session = null;
+            markBackupFailed();
           } else if (s) { session = s; saveBackup(s); }
           notify();
         });
@@ -229,7 +249,12 @@ window.DA_AUTH = (function () {
   function friendly(msg) {
     var s = String(msg || '');
     if (/LimitExceeded|every day exceeds|daily limit/i.test(s)) return '这个号码今天的验证码条数用完了，换个号码，或明天再试';
-    if (/too many|rate.?limit|frequen/i.test(s)) return '发得太频繁了，等一分钟再试';
+    /* 云端网关的限流文案是 "Your email can receive up to 1 text message per minute"，
+       原来的正则一个都不命中，用户只看到一串英文，以为压根没发。 */
+    if (/resource_exhausted|per minute|429|too many|rate.?limit|frequen/i.test(s))
+      return '发得太频繁了：同一个号码或邮箱一分钟只能发一条，等一分钟再点「重发验证码」';
+    if (/invalid_client|credential is invalid|unauthorized_client/i.test(s))
+      return '云端连接身份暂时失效，请稍后再试一次';
     if (/过期|expired|expire/i.test(s)) return '验证码已过期，点「重发验证码」';
     if (/invalid|incorrect|mismatch|wrong/i.test(s)) return '验证码不正确，再核对一下';
     if (/未打开|not enabled|disabled|not open/i.test(s)) return '这个站点的该登录方式还没开通，可以先用另一种方式进入';
@@ -462,9 +487,12 @@ window.DA_AUTH = (function () {
       var mail = (b.body.querySelector('#authMail') || {}).value || '';
       mail = mail.trim();
       if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(mail)) { viewLogin('请填写有效的邮箱地址'); return; }
-      this.disabled = true; this.textContent = '正在发送…';
-      sendCode(mail).then(function () { viewCode(); })
-        .catch(function (e) { viewLogin(friendly(e.message)); });
+      var btn = this;
+      btn.disabled = true; btn.textContent = '正在发送…';
+      /* 云端发码偶尔要 10 秒左右，别让用户以为卡死又点一次（会被限流） */
+      var slow = setTimeout(function () { if (btn.disabled) btn.textContent = '还在发送，请稍候…'; }, 6000);
+      sendCode(mail).then(function () { clearTimeout(slow); viewCode(); })
+        .catch(function (e) { clearTimeout(slow); viewLogin(friendly(e.message)); });
     };
     wireTabs(b);
     var input = b.body.querySelector('#authMail');
@@ -493,9 +521,11 @@ window.DA_AUTH = (function () {
       var tel = (b.body.querySelector('#authPhone') || {}).value || '';
       tel = String(tel).replace(/\D/g, '');
       if (!/^1\d{10}$/.test(tel)) { viewPhone('请输入正确的 11 位手机号'); return; }
-      this.disabled = true; this.textContent = '正在发送…';
-      sendPhoneCode(tel).then(function () { viewCode(); })
-        .catch(function (e) { viewPhone(friendly(e.message)); });
+      var btn = this;
+      btn.disabled = true; btn.textContent = '正在发送…';
+      var slow = setTimeout(function () { if (btn.disabled) btn.textContent = '还在发送，请稍候…'; }, 6000);
+      sendPhoneCode(tel).then(function () { clearTimeout(slow); viewCode(); })
+        .catch(function (e) { clearTimeout(slow); viewPhone(friendly(e.message)); });
     };
     wireTabs(b);
     var input = b.body.querySelector('#authPhone');
@@ -558,7 +588,11 @@ window.DA_AUTH = (function () {
           .catch(function (e) { viewCode(friendly(e.message)); });
       };
     }
-    paintResend();
+    /* 刷新 / 从后台切回来后重发倒计时要接着走，不能让「重发」立刻可点，
+       否则用户一急就连点，被云端限流成「一分钟一条」，更收不到验证码。 */
+    var remain = Math.ceil(60 - (Date.now() - Number(p.at || 0)) / 1000);
+    if (remain > 0) startCountdown(remain);
+    else paintResend();
 
     var input = b.body.querySelector('#authCode');
     if (input) {
@@ -638,12 +672,18 @@ window.DA_AUTH = (function () {
     };
   }
 
-  function open() {
-    build().dlg.hidden = false;
-    document.body.style.overflow = 'hidden';
+  function renderOpen() {
     if (uid()) { viewAccount(); return; }
     var p = loadPending();
     if (p) viewCode(); else viewPhone();      /* 有未完成的挑战就直接续上 */
+  }
+  function open() {
+    var e = build();
+    e.dlg.hidden = false;
+    document.body.style.overflow = 'hidden';
+    /* 有些页面只有「点头像」才会用到通行证，之前没走过 init：
+       会话快照没恢复，明明登录过却显示未登录。点开时先等一次会话读取。 */
+    init().then(renderOpen, renderOpen);
   }
   function close() {
     if (!els) return;
@@ -697,6 +737,11 @@ window.DA_AUTH = (function () {
       : '<i class="dot"></i>通行证';
     chip.title = uid() ? '已登录 · 点击查看' : '手机号 / 邮箱登录，跨设备保存信件';
   }
+
+  /* 每个页面落地就恢复一次会话：原来只有大厅/传讯/付费组件会调 init，
+     其他页面点通行证时 session 还是空的，用户被迫反复登录。 */
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', function () { init(); });
+  else init();
 
   return {
     init: init, client: client, open: open, close: close,

@@ -123,7 +123,8 @@
       'font-size:12px;color:#1E1633;background:#F3DFB4;border:0">重新载入</button>';
     document.body.appendChild(bar);
     bar.querySelector('#daHealBtn').addEventListener('click', function () {
-      try { sessionStorage.clear(); } catch (e) {}
+      /* 以前这里 clear 整个 sessionStorage，把未完成的验证码挑战一起清掉，
+         用户永远回不到输码页。只换 URL 参数就够了。 */
       var u = new URL(location.href);
       u.searchParams.delete('r');
       u.searchParams.set('r', String(Date.now()));
@@ -198,7 +199,10 @@
   /* auto=true 用于页面刚打开时：发现新版直接重载，用户不用点。
      auto=false 用于停留期间的定时检查：只提示，避免打断正在进行的对话。 */
   function checkVer(auto) {
-    if (document.hidden) return;
+    if (document.hidden || authBusy()) return;
+    /* 不再「发现新版就强刷」。用户正在登录/输入验证码时重载会直接毁掉流程；
+       统一只浮一条提示，由用户点「更新」再换到新文档。 */
+    auto = false;
     remoteVersion().then(function (v) {
       if (!v) return;
       var stored = getStore(VER_KEY);
@@ -227,6 +231,7 @@
   }
 
   function recoverIfBlank() {
+    if (authBusy()) return;          /* 登录中绝不自动刷新 */
     if (!pageLooksBlank()) return;
     var key = 'DA_BLANK_FIX';
     var at = 0;
@@ -240,7 +245,7 @@
     if (document.visibilityState !== 'visible') return;
     setTimeout(recoverIfBlank, 500);
     /* 从后台切回来，最可能已经发了新版：静默检查，是新版就自动换过去 */
-    setTimeout(function () { checkVer(true); }, 700);
+    setTimeout(function () { checkVer(false); }, 700);
   });
   window.addEventListener('pageshow', function (e) {
     if (e && e.persisted) setTimeout(recoverIfBlank, 300);   /* 从 bfcache 恢复 */
@@ -250,12 +255,25 @@
   });
   setTimeout(recoverIfBlank, 2500);          /* 首次加载如果没渲染出来也要救 */
 
+  /* 判断是否正处在登录流程里。此时任何自动重载都会把验证码状态打断，
+     用户看到的就是「一点登录页面就强刷、验证码永远收不到」。 */
+  function authBusy() {
+    try {
+      var dlg = document.getElementById('authDlg');
+      if (dlg && !dlg.hidden) return true;
+      if (sessionStorage.getItem('DA2_PENDING_OTP') || localStorage.getItem('DA2_PENDING_OTP')) return true;
+      if (document.querySelector('.dialog:not([hidden])')) return true;
+    } catch (e) {}
+    return false;
+  }
+
   function boot() {
-    ensureParts().then(beat);
+    /* beat 早已不存在，这行曾抛 ReferenceError 让 boot 后面全不执行
+       （公告、版本检查、到账领取全废）。直接用 ensureParts 即可。 */
+    ensureParts();
     setTimeout(run, 1200);
-    /* 打开页面 300ms 就查：线上是新版本就直接重载到新文档，
-       用户不用等、不用手动刷新，也不会看到半旧半新的页面。 */
-    setTimeout(function () { checkVer(true); }, 300);
+    /* 打开页面 300ms 查一次；发现新版只提示，不打断正在进行的登录/输入。 */
+    setTimeout(function () { checkVer(false); }, 300);
     /* 停留期间只提示，不打断对话；切后台回来时上面的监听会自动换新版 */
     setInterval(function () { checkVer(false); }, 60000);
     if (window.DA_AUTH && typeof DA_AUTH.onChange === 'function') {
