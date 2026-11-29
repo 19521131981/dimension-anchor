@@ -782,8 +782,11 @@ window.DA_RELAY = (function () {
     }).catch(function (e) {
       hideTyping();
       state.busy = false;
-      /* 回复失败：退回本次消耗并回滚计数，重试不重复扣费 */
-      if (willCharge && A) { A.refund(); setSentCount(sentCount() - 1); refreshQuota(); }
+      /* 回复失败：这次不算发出去，扣的次数退回、发送计数也退回去。
+         计数无条件回滚——不然免费的那几条失败后会被多算一条，导致后面该扣的不扣。 */
+      if (willCharge && A) A.refund();
+      setSentCount(Math.max(0, sentCount() - 1));
+      refreshQuota();
       var err = $('#chatErr');
       $('#chatErrText').textContent = '信号在星海里中断了（' + ET(e, '未知原因') + '）';
       err.hidden = false;

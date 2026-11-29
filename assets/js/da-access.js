@@ -181,6 +181,29 @@ window.DA_ACCESS = (function () {
       .catch(function () { return null; });
   }
 
+  /* ══ 断点清理 ══════════════════════════════════════════════════════
+     扣费是「先扣、成功再确认」。如果用户在等待回复时刷新、关页或断网，
+     pending / batch 会留在本机，那一次就白扣了。页面一加载就把它退回。 */
+  (function rollbackStale() {
+    try {
+      var s = load();
+      var changed = false;
+      if (s.pending) {
+        if (s.pending === 'free') s.freeLeft += 1;
+        else if (s.pending === 'paid') s.paidLeft += 1;
+        s.pending = null; changed = true;
+      }
+      if (s.batch && (s.batch.free || s.batch.paid)) {
+        s.freeLeft += Number(s.batch.free) || 0;
+        s.paidLeft += Number(s.batch.paid) || 0;
+        s.batch = null; changed = true;
+      } else if (s.batch) {
+        s.batch = null;
+      }
+      if (changed) save(s);
+    } catch (e) {}
+  })();
+
   /* 只读检查：还有没有次数 */
   function canUse() { return status().left > 0; }
 
