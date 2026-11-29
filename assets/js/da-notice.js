@@ -25,8 +25,8 @@
   /* 页面上没引次数组件时补一份，保证在任何页面都能领取 */
   function ensureParts() {
     var jobs = [];
-    if (!window.DA_ACCESS) jobs.push(loadScript('assets/js/da-access.js?v=20261129n'));
-    if (!window.DA_USERCODE) jobs.push(loadScript('assets/js/da-usercode.js?v=20261129n'));
+    if (!window.DA_ACCESS) jobs.push(loadScript('assets/js/da-access.js?v=20261129zz3'));
+    if (!window.DA_USERCODE) jobs.push(loadScript('assets/js/da-usercode.js?v=20261129zz3'));
     return Promise.all(jobs);
   }
 
@@ -143,18 +143,38 @@
 
 
   /* ══ 版本心跳 ══════════════════════════════════════════════════════
-     用户最烦的两件事：出了问题要手动刷新、刷新完不敢确定新没新。
-     这里每分钟问一次线上版本，变了就浮一条小提示，点一下才更新——
-     不打断正在进行的对话，也不用用户自己去判断。 */
-  var SEEN_VER = 'DA_SEEN_VER';
-  var localVer = (function () {
-    var t = document.querySelector('script[src*="da-notice.js"]');
-    var m = t && t.src.match(/v=([0-9a-z]+)/i);
-    return m ? m[1] : '';
-  })();
+     刷新后看到的还是旧页面，多半是微信 / 手机浏览器把 HTML 缓存了，
+     服务端写的 no-store 它们不一定听。这里问一句线上的部署号：
+       · 第一次来：记住，不刷
+       · 部署号变了（刚发了新版）：自动重载到新文档，带时间戳绕开缓存
+       · 停留期间又发了新版：只浮一条提示，不打断正在做的事
+     对比用的两端都是同一个部署号，不再拿日期戳去比 commit。 */
+  var VER_KEY = 'DA_SEEN_VER';
+  var RELOAD_KEY = 'DA_VER_RELOADED';
   var updateBarShown = false;
 
-  function showUpdateBar() {
+  function getStore(k) { try { return localStorage.getItem(k) || ''; } catch (e) { return ''; } }
+  function setStore(k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
+
+  function remoteVersion() {
+    return fetch('/api/version', { cache: 'no-store' })
+      .then(function (r) { return r.json(); })
+      .then(function (d) { return d && d.v && d.v !== 'dev' ? d.v : ''; })
+      .catch(function () { return ''; });
+  }
+
+  /* 同一个版本只自动重载一次，避免缓存没更新时来回刷 */
+  function hardReload(v) {
+    try {
+      if (sessionStorage.getItem(RELOAD_KEY) === v) return;
+      sessionStorage.setItem(RELOAD_KEY, v);
+    } catch (e) {}
+    var u = new URL(location.href);
+    u.searchParams.set('_rd', String(Date.now()));
+    location.replace(u.toString());
+  }
+
+  function showUpdateBar(v) {
     if (updateBarShown) return;
     updateBarShown = true;
     var bar = document.createElement('div');
@@ -172,28 +192,22 @@
       'font-size:14px;cursor:pointer;padding:0 2px">×</button>';
     document.body.appendChild(bar);
     bar.querySelector('#daUpdX').addEventListener('click', function () { bar.remove(); });
-    bar.querySelector('#daUpdBtn').addEventListener('click', function () {
-      var u = new URL(location.href);
-      u.searchParams.delete('r');
-      u.searchParams.set('r', String(Date.now()));
-      location.replace(u.toString());
-    });
+    bar.querySelector('#daUpdBtn').addEventListener('click', function () { hardReload(v); });
   }
 
-  function checkVer() {
-    if (document.hidden || !localVer) return;
-    fetch('/api/version', { cache: 'no-store' })
-      .then(function (r) { return r.json(); })
-      .then(function (d) {
-        if (!d || !d.v || d.v === 'dev') return;
-        var seen = '';
-        try { seen = localStorage.getItem(SEEN_VER) || ''; } catch (e) {}
-        if (seen === d.v) return;          /* 这个版本已经提示过 */
-        if (d.v === localVer) return;      /* 本来就一致 */
-        try { localStorage.setItem(SEEN_VER, d.v); } catch (e) {}
-        showUpdateBar();
-      })
-      .catch(function () {});
+  /* auto=true 用于页面刚打开时：发现新版直接重载，用户不用点。
+     auto=false 用于停留期间的定时检查：只提示，避免打断正在进行的对话。 */
+  function checkVer(auto) {
+    if (document.hidden) return;
+    remoteVersion().then(function (v) {
+      if (!v) return;
+      var stored = getStore(VER_KEY);
+      if (!stored) { setStore(VER_KEY, v); return; }   /* 首次访问，记住即可 */
+      if (stored === v) return;                        /* 已经是最新 */
+      setStore(VER_KEY, v);
+      if (auto) hardReload(v);
+      else showUpdateBar(v);
+    });
   }
 
 
@@ -225,6 +239,8 @@
   document.addEventListener('visibilitychange', function () {
     if (document.visibilityState !== 'visible') return;
     setTimeout(recoverIfBlank, 500);
+    /* 从后台切回来，最可能已经发了新版：静默检查，是新版就自动换过去 */
+    setTimeout(function () { checkVer(true); }, 700);
   });
   window.addEventListener('pageshow', function (e) {
     if (e && e.persisted) setTimeout(recoverIfBlank, 300);   /* 从 bfcache 恢复 */
@@ -237,8 +253,11 @@
   function boot() {
     ensureParts().then(beat);
     setTimeout(run, 1200);
-    setTimeout(checkVer, 8000);
-    setInterval(checkVer, 75000);
+    /* 打开页面 300ms 就查：线上是新版本就直接重载到新文档，
+       用户不用等、不用手动刷新，也不会看到半旧半新的页面。 */
+    setTimeout(function () { checkVer(true); }, 300);
+    /* 停留期间只提示，不打断对话；切后台回来时上面的监听会自动换新版 */
+    setInterval(function () { checkVer(false); }, 60000);
     if (window.DA_AUTH && typeof DA_AUTH.onChange === 'function') {
       DA_AUTH.onChange(function () { setTimeout(run, 800); });
     }
