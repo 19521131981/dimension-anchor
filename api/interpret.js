@@ -62,7 +62,7 @@ module.exports = async function (req, res) {
 
     /* 解读必须由 DeepSeek 生成：解析失败 / 审校不通过都带拒因重试，
        最多 3 次。绝不返回「保留本地推演」让前端用规则引擎顶替。 */
-    let last = r, chaptersOut = null, audit = null, rejects = [];
+    let last = r, chaptersOut = null, audit = null, rejects = [], rawSample = '';
     let msgs = [
       { role: 'system', content: prompt.system },
       { role: 'user', content: prompt.user }
@@ -73,10 +73,11 @@ module.exports = async function (req, res) {
       const parsed = CORE.parseJSON(rr.text);
       if (!parsed || !Array.isArray(parsed.chapters)) {
         /* 临时诊断：看模型到底吐了什么（只截取前 300 字，不含密钥） */
-        console.log('[da-diag] raw', attempt, JSON.stringify(String(rr.text || '').slice(0, 300)));
+        if (!rawSample) rawSample = String(rr.text || '').slice(0, 400);
         rejects.push('第' + (attempt + 1) + '次输出结构无法解析');
       } else {
         const ch = CORE.normalizeChapters(parsed.chapters);
+        if (!rawSample) rawSample = JSON.stringify(parsed).slice(0, 400);
         const a = CORE.auditChapters(ch, ctx);
         if (!a.reject || !a.reject.length) {
           chaptersOut = ch; audit = a; break;
@@ -94,7 +95,7 @@ module.exports = async function (req, res) {
       }
     }
     if (!chaptersOut) {
-      res.status(200).json({ ok: false, error: '解读生成未通过校验（' + rejects[0] + '），请重试', attempts: 3, model: last && last.model });
+      res.status(200).json({ ok: false, error: '解读生成未通过校验（' + rejects[0] + '），请重试', attempts: 3, model: last && last.model, rawSample: rawSample });
       return;
     }
     if (audit.warns && audit.warns.length) {
