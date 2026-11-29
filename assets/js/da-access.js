@@ -117,9 +117,9 @@ window.DA_ACCESS = (function () {
     s.paidLeft += n;
     if (id) s.grants.push(id);
     save(s);
-    /* 把云端写入的 promise 带出来，调用方等它完成后再对账，
-       避免 syncCloud 拿到旧余额把刚到的次数冲掉。 */
-    var cloud = pushGive(0, n);
+    /* 云端余额已由服务端 da_claim_grant 在领取时直接写入，
+       这里只写本机镜像，不再推云端，否则会加两次。 */
+    var cloud = Promise.resolve();
     return { ok: true, uses: n, left: s.freeLeft + s.paidLeft, cloud: cloud };
   }
 
