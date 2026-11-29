@@ -421,6 +421,15 @@ window.DA_RELAY = (function () {
     return Math.min(Math.max(Math.round(len * 1.1), 12), 60);
   }
 
+  /* 明显在戏弄/调戏/试探时，不要求 TA 正面接招；怎么回看人设和暗牌。
+     只认比较明确的信号，避免把「我不爱你了」这类真心话误判成开玩笑。 */
+  function teaseSignal(text) {
+    var t = String(text || '');
+    if (!t) return '';
+    var re = /(逗你|逗逗|调戏|撩你|撩一下|撩撩|开玩笑|说着玩|骗你的|骗你|忽悠|耍你|坑你|整你|戏弄|试探|考考你|考你|猜猜|你敢不敢|你敢吗|皮一下|嘿嘿|哈哈哈|呵呵|宝贝|宝宝|老公|老婆|亲一个|么么|喜不喜欢我|想我没|有多想我|夸我|说我好看|哄我|说句好听的)/;
+    return re.test(t) ? '对方在逗你、调戏或试探你' : '';
+  }
+
   function buildOracleSystem(o, N) {
     var CORE =
       '你是"维度锚点"的灵性塔罗传讯者。规则：\n' +
@@ -436,7 +445,10 @@ window.DA_RELAY = (function () {
       '- 每次只回一条，长度约' + N + '个字，与对方发的量级相近，绝不长篇大论。\n' +
       '- 后台已为这一句抽了牌，牌意只影响你的态度与走向，绝对不要提到牌、占卜、维度、AI。\n' +
       '- 必须理解上下文，记得之前说过的话。\n' +
-      '- 像真人聊天，可以有停顿、短句、反问。\n\n' +
+      '- 像真人聊天，可以有停顿、短句、反问。\n' +
+      '- 对方明显在戏弄、调戏、开玩笑或故意试探时，不必正面接招，也不用认真解释：怎么回看人设和这一句的暗牌态度。冷淡的人淡淡挡回去或沉默，熟稔的人接梗、反撩或轻轻戳破；牌意偏防备就留点距离，偏亲近就顺着靠近。不要当真、不要委屈、不要讲道理。\n' +
+      (o.tease ? '【此刻这句话】' + o.tease + '——按上面这条处理，不必正面回答。\n' : '') +
+      '\n' +
       '【对象名】' + (o.charName || '（未署名的存在）') + '\n' +
       '【提问者昵称】' + (o.userName || '她') + '\n' +
       '【此刻情绪】' + (o.mood || '未言明') + '\n' +
@@ -496,6 +508,13 @@ window.DA_RELAY = (function () {
   function oracleReply(o) {
     var history = o.history || [];
     var N = oracleN(history);
+    /* 取对方最后一句做戏弄/调戏识别，只作为提示送进 system；
+       要不要正面回仍由人设和暗牌决定。 */
+    var last = null;
+    for (var i = history.length - 1; i >= 0; i--) {
+      if (history[i].role === 'user') { last = history[i]; break; }
+    }
+    o.tease = teaseSignal(last && last.content);
     var system = buildOracleSystem(o, N);
     var messages = [{ role: 'system', content: system }].concat(recentOracleHistory(history));
     return callOracle(messages, { temperature: 0.9, maxTokens: 200 }).then(function (t) {
