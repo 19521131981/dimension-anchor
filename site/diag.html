@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<title>连接自检 · 维度锚点</title>
+<style>
+  :root { color-scheme: dark; }
+  body {
+    margin: 0; padding: 18px 16px 40px;
+    background: #15101f; color: #F3ECFF;
+    font: 14px/1.7 -apple-system, BlinkMacSystemFont, "PingFang SC", sans-serif;
+  }
+  h1 { font-size: 16px; letter-spacing: .1em; margin: 0 0 4px; color: #FFE9BC; font-weight: 600; }
+  .sub { font-size: 12px; color: rgba(240,232,255,.5); margin: 0 0 16px; }
+  .row {
+    padding: 12px 13px; margin-bottom: 10px; border-radius: 10px;
+    background: rgba(255,255,255,.05); border: 1px solid rgba(255,255,255,.09);
+  }
+  .row .k { font-size: 11px; letter-spacing: .12em; color: rgba(240,220,180,.65); margin-bottom: 4px; }
+  .row .v { font-size: 13px; word-break: break-all; }
+  .ok { color: #8FE0A8; }
+  .bad { color: #FF9E92; }
+  .wait { color: rgba(240,232,255,.45); }
+  .mono { font-family: ui-monospace, Menlo, monospace; font-size: 11.5px; line-height: 1.65; }
+  button {
+    width: 100%; margin-top: 14px; padding: 12px 0; border-radius: 999px;
+    font-size: 14px; letter-spacing: .1em; color: #1E1633;
+    background: linear-gradient(180deg, #F7E4BC, #E8CF9E); border: 0; cursor: pointer;
+  }
+</style>
+</head>
+<body>
+<h1>CONNECTION CHECK</h1>
+<p class="sub">这个页面会自动检查三件事，把结果截图发给我就行。</p>
+<div id="list"></div>
+<button id="again" type="button">重新检测</button>
+
+<script>
+(function () {
+  var list = document.getElementById('list');
+
+  function row(key) {
+    var d = document.createElement('div');
+    d.className = 'row';
+    d.innerHTML = '<div class="k">' + key + '</div><div class="v wait">检测中…</div>';
+    list.appendChild(d);
+    return d.querySelector('.v');
+  }
+  function set(el, text, cls) {
+    el.className = 'v ' + (cls || '');
+    el.innerHTML = text;
+  }
+  function esc(s) {
+    return String(s).replace(/[<>&]/g, function (c) { return { '<': '&lt;', '>': '&gt;', '&': '&amp;' }[c]; });
+  }
+
+  function timed(fn) {
+    var t0 = Date.now();
+    return fn().then(function (r) { return { ok: true, r: r, ms: Date.now() - t0 }; })
+      .catch(function (e) { return { ok: false, e: e, ms: Date.now() - t0 }; });
+  }
+
+  function run() {
+    list.innerHTML = '';
+
+    /* 1. 静态资源能不能取（判断是不是整个站点不通） */
+    var el1 = row('① 静态资源 · 脚本');
+    timed(function () {
+      return fetch('/assets/js/relay.js?v=' + Date.now(), { cache: 'no-store' })
+        .then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.text(); })
+        .then(function (t) { return t.length; });
+    }).then(function (o) {
+      if (o.ok) set(el1, '正常 · 取到 ' + o.r + ' 字节 · ' + o.ms + 'ms', 'ok');
+      else set(el1, '失败 · ' + esc(o.e.name + ': ' + o.e.message) + ' · ' + o.ms + 'ms', 'bad');
+    });
+
+    /* 2. 健康探测（服务端函数是否在线） */
+    var el2 = row('② 服务端健康接口 · GET /api/health');
+    timed(function () {
+      return fetch('/api/health', { cache: 'no-store' })
+        .then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
+        .then(function (j) { return JSON.stringify(j); });
+    }).then(function (o) {
+      if (o.ok) set(el2, '正常 · ' + esc(o.r) + ' · ' + o.ms + 'ms', 'ok');
+      else set(el2, '失败 · ' + esc(o.e.name + ': ' + o.e.message) + ' · ' + o.ms + 'ms', 'bad');
+    });
+
+    /* 3. 真正的传讯请求（POST，这才是失败的那一步） */
+    var el3 = row('③ 传讯接口 · POST /api/relay');
+    timed(function () {
+      return fetch('/api/relay', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        cache: 'no-store',
+        body: JSON.stringify({
+          system: '你在扮演一个角色，用第一人称说话，简短。',
+          user: '在吗',
+          temperature: 0.9,
+          maxTokens: 80
+        })
+      }).then(function (r) {
+        return r.text().then(function (t) {
+          if (!r.ok) throw new Error('HTTP ' + r.status + ' · ' + t.slice(0, 120));
+          try { return JSON.parse(t); } catch (e) { throw new Error('返回不是 JSON · ' + t.slice(0, 120)); }
+        });
+      });
+    }).then(function (o) {
+      if (o.ok && o.r && o.r.ok) {
+        set(el3, '正常 · 「' + esc(o.r.text || '') + '」 · ' + o.ms + 'ms', 'ok');
+      } else if (o.ok) {
+        set(el3, '接口通 · 但返回失败 · ' + esc(JSON.stringify(o.r).slice(0, 160)) + ' · ' + o.ms + 'ms', 'bad');
+      } else {
+        set(el3, '失败 · ' + esc(o.e.name + ': ' + o.e.message) + ' · ' + o.ms + 'ms', 'bad');
+      }
+    }).then(function () {
+      var d = document.createElement('div');
+      d.className = 'row mono';
+      d.innerHTML = '<div class="k">环境</div>' + esc(
+        'UA: ' + navigator.userAgent.slice(0, 90) + '\n' +
+        '来源: ' + location.origin + '\n' +
+        '时间: ' + new Date().toLocaleString('zh-CN')
+      ).replace(/\n/g, '<br>');
+      list.appendChild(d);
+    });
+  }
+
+  document.getElementById('again').addEventListener('click', run);
+  run();
+})();
+</script>
+</body>
+</html>
