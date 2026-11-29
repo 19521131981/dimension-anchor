@@ -76,6 +76,12 @@
       'word-break:break-all;user-select:all;-webkit-user-select:all}',
       '.daq__memo button{padding:5px 9px;border-radius:7px;cursor:pointer;font-size:11px;',
       'color:#1E1633;background:#F3DFB4;border:0;white-space:nowrap}',
+      '.daq__price{display:grid;grid-template-columns:1fr 1fr;gap:6px 10px;margin:2px 0 0}',
+      '.daq__price div{display:flex;justify-content:space-between;align-items:baseline;padding:6px 9px;',
+      'border-radius:8px;background:rgba(255,255,255,.05);font-size:12px;color:rgba(247,241,255,.82)}',
+      '.daq__price b{font-size:13px;color:#FFE3A8;font-weight:600;letter-spacing:.02em}',
+      '.daq__per{margin:9px 0 0;font-size:11px;color:rgba(240,232,255,.5);text-align:center}',
+      '.daq__price-more span,.daq__price-more b{color:rgba(240,232,255,.45) !important;font-weight:400 !important}',
       '.daq__msg{margin:8px 0 0;font-size:12px;color:#FFD98E;min-height:16px}',
       '.daq__msg.is-err{color:#FFB4A8}',
       '.daq__close{width:100%;margin-top:6px;padding:10px 0;border-radius:999px;cursor:pointer;font-size:13px;',
@@ -118,6 +124,19 @@
           '</div>' +
           '<p class="daq__hint" id="daqCodeHint">把上面这行原样填进付款备注，核对最快；' +
             '次数那一栏改成你要的档位即可。</p>' +
+        '</div>' +
+
+        '<div class="daq__sec">' +
+          '<p class="daq__k">价格</p>' +
+          '<div class="daq__price">' +
+            '<div><span>9 次</span><b>¥5.99</b></div>' +
+            '<div><span>31 次</span><b>¥18</b></div>' +
+            '<div><span>39 次</span><b>¥19.99</b></div>' +
+            '<div><span>80 次</span><b>¥39.99</b></div>' +
+            '<div><span>99 次</span><b>¥44.99</b></div>' +
+            '<div class="daq__price-more"><span>更多档位</span><b>微信问</b></div>' +
+          '</div>' +
+          '<p class="daq__per">次数可拆分使用：抽牌解读 1 次，传讯每 2 条 1 次</p>' +
         '</div>' +
 
         '<div class="daq__sec">' +
