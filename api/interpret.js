@@ -76,7 +76,7 @@ module.exports = async function (req, res) {
         if (!rawSample) rawSample = String(rr.text || '').slice(0, 8000);
         rejects.push('第' + (attempt + 1) + '次输出结构无法解析');
       } else {
-        if (!rawSample) { diagKeys = (parsed.chapters || []).map((x) => x && x.key); rawSample = 'parsed-ok'; }
+        if (!rawSample) { diagKeys = (parsed.chapters || []).map((x) => (x && x.key) + ':' + (Array.isArray(x && x.blocks) ? x.blocks.length : typeof (x && x.blocks))); rawSample = JSON.stringify(parsed.chapters).slice(0, 600); }
         const ch = CORE.normalizeChapters(parsed.chapters);
         if (!diagKeys.length) diagKeys = ch.map((x) => x && x.key);
         const a = CORE.auditChapters(ch, ctx);
