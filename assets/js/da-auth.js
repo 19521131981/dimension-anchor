@@ -223,6 +223,20 @@ window.DA_AUTH = (function () {
     });
   }
 
+  /* 错误下方附一行现场：用户截图就能看出卡在哪一步 */
+  function diagLine() {
+    var sdk = window.WorkBuddyCloud ? '组件OK' : ('组件未定义/' + sdkTries + '试');
+    var c = cfg || {};
+    var n = document.querySelectorAll('script[src*="workbuddy-cloud-sdk"]').length;
+    return sdk + ' · 地址' + (c.endpoint ? '有' : '空') + ' · 密钥' + (c.publishableKey ? '有' : '空') +
+      ' · 脚本' + n + '个';
+  }
+  function errHtml(err) {
+    if (!err) return '';
+    var extra = /云端|组件/.test(err) ? '<small class="auth__diag">' + esc(diagLine()) + '</small>' : '';
+    return '<p class="auth__err">' + esc(err) + extra + '</p>';
+  }
+
   /* ── 发送验证码 ───────────────────────────────────────────── */
   function sendCode(mail) {
     return withClient(function (c) {
@@ -372,7 +386,7 @@ window.DA_AUTH = (function () {
       tabsHtml('email') +
       '<p class="auth__lead">填邮箱收一封验证码，进来的同时账号就建好了——不用设密码，也不用先注册一遍。</p>' +
       '<div class="field"><label>邮箱</label><input id="authMail" type="email" inputmode="email" autocomplete="email" placeholder="you@example.com" maxlength="80"></div>' +
-      (err ? '<p class="auth__err">' + esc(err) + '</p>' : '') +
+      errHtml(err) +
       '<p class="hint">登录后信件存进这个账号，换设备也能读到同一份档案。</p>' +
       '<p class="auth__note">不登录也能写信，只是信只留在这台设备的档案里。</p>';
     b.foot.innerHTML =
@@ -403,7 +417,7 @@ window.DA_AUTH = (function () {
       tabsHtml('phone') +
       '<p class="auth__lead">填手机号收一条验证码，进来的同时账号就建好了——不用设密码，也不用先注册一遍。</p>' +
       '<div class="field"><label>手机号</label><input id="authPhone" type="tel" inputmode="numeric" autocomplete="tel" placeholder="11 位手机号" maxlength="11"></div>' +
-      (err ? '<p class="auth__err">' + esc(err) + '</p>' : '') +
+      errHtml(err) +
       '<p class="hint">登录后信件存进这个账号，换设备也能读到同一份档案。</p>' +
       '<p class="auth__note">不登录也能写信，只是信只留在这台设备的档案里。</p>';
     b.foot.innerHTML =
@@ -442,7 +456,7 @@ window.DA_AUTH = (function () {
     b.body.innerHTML =
       '<p class="auth__lead">验证码已发往 <b>' + esc(to) + '</b>，十分钟内有效。</p>' +
       '<div class="field"><label>验证码</label><input id="authCode" inputmode="numeric" autocomplete="one-time-code" placeholder="6 位数字" maxlength="8" value="' + esc(keepCode || '') + '"></div>' +
-      (err ? '<p class="auth__err">' + esc(err) + '</p>' : '') +
+      errHtml(err) +
       '<p class="hint">没收到？<button type="button" id="authResend" class="auth__resend">重发验证码</button>' +
       (isPhone ? '（检查短信拦截或欠费）' : '（检查垃圾邮件）') + '</p>';
     b.foot.innerHTML =

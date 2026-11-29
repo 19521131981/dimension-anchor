@@ -126,3 +126,14 @@
 }
 .avatar.has-glyph .avatar__glyph { display: flex; }
 .avatar.has-glyph > svg { opacity: .5; }
+
+/* 登录报错下方的一行现场信息（组件/地址/密钥/脚本数） */
+.auth__diag {
+  display: block;
+  margin-top: 5px;
+  font-size: 10px;
+  line-height: 1.6;
+  letter-spacing: .02em;
+  color: rgba(255, 210, 200, .62);
+  word-break: break-all;
+}
