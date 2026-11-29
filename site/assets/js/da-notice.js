@@ -141,9 +141,66 @@
     if (errCount >= 4) setTimeout(showHeal, 800);
   }, true);
 
+
+  /* ══ 版本心跳 ══════════════════════════════════════════════════════
+     用户最烦的两件事：出了问题要手动刷新、刷新完不敢确定新没新。
+     这里每分钟问一次线上版本，变了就浮一条小提示，点一下才更新——
+     不打断正在进行的对话，也不用用户自己去判断。 */
+  var SEEN_VER = 'DA_SEEN_VER';
+  var localVer = (function () {
+    var t = document.querySelector('script[src*="da-notice.js"]');
+    var m = t && t.src.match(/v=([0-9a-z]+)/i);
+    return m ? m[1] : '';
+  })();
+  var updateBarShown = false;
+
+  function showUpdateBar() {
+    if (updateBarShown) return;
+    updateBarShown = true;
+    var bar = document.createElement('div');
+    bar.id = 'daUpd';
+    bar.style.cssText = [
+      'position:fixed;left:50%;bottom:18px;transform:translateX(-50%);z-index:290;',
+      'display:flex;align-items:center;gap:10px;padding:9px 14px;border-radius:999px;',
+      'font-size:12px;color:#FFF3DC;background:rgba(46,32,74,.96);',
+      'border:1px solid rgba(215,197,164,.46);box-shadow:0 16px 40px -20px rgba(0,0,0,.9)'
+    ].join('');
+    bar.innerHTML = '<span>有新版本</span>' +
+      '<button id="daUpdBtn" type="button" style="padding:5px 11px;border-radius:999px;cursor:pointer;' +
+      'font-size:12px;color:#1E1633;background:#F3DFB4;border:0">更新</button>' +
+      '<button id="daUpdX" type="button" style="background:none;border:0;color:rgba(255,243,220,.5);' +
+      'font-size:14px;cursor:pointer;padding:0 2px">×</button>';
+    document.body.appendChild(bar);
+    bar.querySelector('#daUpdX').addEventListener('click', function () { bar.remove(); });
+    bar.querySelector('#daUpdBtn').addEventListener('click', function () {
+      var u = new URL(location.href);
+      u.searchParams.delete('r');
+      u.searchParams.set('r', String(Date.now()));
+      location.replace(u.toString());
+    });
+  }
+
+  function checkVer() {
+    if (document.hidden || !localVer) return;
+    fetch('/api/version', { cache: 'no-store' })
+      .then(function (r) { return r.json(); })
+      .then(function (d) {
+        if (!d || !d.v || d.v === 'dev') return;
+        var seen = '';
+        try { seen = localStorage.getItem(SEEN_VER) || ''; } catch (e) {}
+        if (seen === d.v) return;          /* 这个版本已经提示过 */
+        if (d.v === localVer) return;      /* 本来就一致 */
+        try { localStorage.setItem(SEEN_VER, d.v); } catch (e) {}
+        showUpdateBar();
+      })
+      .catch(function () {});
+  }
+
   function boot() {
     ensureParts().then(beat);
     setTimeout(run, 1200);
+    setTimeout(checkVer, 8000);
+    setInterval(checkVer, 75000);
     if (window.DA_AUTH && typeof DA_AUTH.onChange === 'function') {
       DA_AUTH.onChange(function () { setTimeout(run, 800); });
     }
