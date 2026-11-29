@@ -12,7 +12,7 @@ window.DA_ACCESS = (function () {
   'use strict';
 
   var KEY = 'DA_ACCESS';
-  var FREE_TIMES = 2;
+  var FREE_TIMES = 3;
 
   function blank() {
     return { freeLeft: FREE_TIMES, paidLeft: 0, used: [], pending: null, batch: null, grants: [], updatedAt: 0 };

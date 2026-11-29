@@ -8,7 +8,7 @@
 (function () {
   'use strict';
 
-  var SEEN = 'DA_NOTICE_20261129C';
+  var SEEN = 'DA_NOTICE_20261129D';
   var busy = false;
 
   function loadScript(src) {
@@ -59,16 +59,15 @@
     var el = document.createElement('div');
     el.className = 'danotice';
     el.innerHTML =
-      '<div class="danotice__box" role="dialog" aria-modal="true" aria-label="补偿公告">' +
-        '<p class="danotice__k">FROM THE STARS</p>' +
-        '<h2 class="danotice__t">刚刚的解读崩了</h2>' +
+      '<div class="danotice__box" role="dialog" aria-modal="true" aria-label="新人补贴">' +
+        '<p class="danotice__k">A SMALL GIFT</p>' +
+        '<h2 class="danotice__t">新人补贴</h2>' +
         '<p class="danotice__d">' +
-          '抱歉，刚才解读通道被挤爆了，现在已恢复正常。<br>' +
-          (added > 0
-            ? '补偿夫人们 <b>' + added + ' 次</b>，已经放进你的次数里了。'
-            : '补偿夫人们 <b>2 次</b>，已经放进你的次数里了。') +
+          '送你 <b>' + added + ' 次</b>，已经放进次数里了。<br><br>' +
+          '这个站是一个人做的。用起来哪里别扭、哪里看不懂，' +
+          '都可以直接说，我会改。' +
         '</p>' +
-        '<button class="danotice__btn" type="button">收下</button>' +
+        '<button class="danotice__btn" type="button">收到了</button>' +
       '</div>';
     document.body.appendChild(el);
     requestAnimationFrame(function () { el.classList.add('is-on'); });
@@ -99,11 +98,9 @@
       }
       DA_USERCODE.claimAll().then(function (r) {
         busy = false;
-        show((r && r.added) || 0);
-      }).catch(function () {
-        busy = false;
-        show(0);
-      });
+        var added = (r && r.added) || 0;
+        if (added > 0) show(added);   /* 没领到就不打扰 */
+      }).catch(function () { busy = false; });
     });
   }
 
