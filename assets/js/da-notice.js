@@ -118,43 +118,28 @@
       'font-size:12px;color:#FFF3DC;background:rgba(46,32,74,.96);',
       'border:1px solid rgba(215,197,164,.46);box-shadow:0 16px 40px -20px rgba(0,0,0,.9)'
     ].join('');
-    bar.innerHTML = '<span>页面好像没加载完整</span>' +
+    bar.innerHTML = '<span>有几张图或脚本没下来</span>' +
       '<button id="daHealBtn" type="button" style="padding:6px 12px;border-radius:999px;cursor:pointer;' +
-      'font-size:12px;color:#1E1633;background:#F3DFB4;border:0">修复并重载</button>';
+      'font-size:12px;color:#1E1633;background:#F3DFB4;border:0">重新载入</button>';
     document.body.appendChild(bar);
     bar.querySelector('#daHealBtn').addEventListener('click', function () {
-      /* 只清本页的资源缓存标记，不动次数与记录 */
       try { sessionStorage.clear(); } catch (e) {}
-      var u = location.pathname + location.search +
-        (location.search ? '&' : '?') + 'r=' + Date.now() + location.hash;
-      location.replace(u);
+      var u = new URL(location.href);
+      u.searchParams.delete('r');
+      u.searchParams.set('r', String(Date.now()));
+      location.replace(u.toString());
     });
   }
-  window.addEventListener('error', function () {
+  /* 只统计「资源本身没下来」（图片 / 脚本 / 样式），
+     运行时报错与 Promise 拒绝太常见，多半是扩展或无伤大雅的小问题，
+     之前把它们也算进去，页面明明好好的也会弹「没加载完整」。 */
+  window.addEventListener('error', function (e) {
+    var t = e && e.target;
+    var tag = t && t.tagName;
+    if (tag !== 'SCRIPT' && tag !== 'LINK' && tag !== 'IMG') return;
     errCount += 1;
-    if (errCount >= 3) setTimeout(showHeal, 600);
+    if (errCount >= 4) setTimeout(showHeal, 800);
   }, true);
-  window.addEventListener('unhandledrejection', function () {
-    errCount += 1;
-    if (errCount >= 3) setTimeout(showHeal, 600);
-  });
-
-
-  /* ══ 访问统计 ══════════════════════════════════════════════════════
-     每次打开页面写一条（uid 可为空），用于看实时在线与页面热度。
-     不采集任何设备信息，只记页面名与一个大致的设备档位。 */
-  function beat() {
-    try {
-      if (!window.DA_USERCODE || typeof DA_USERCODE.client !== 'function') return;
-      var c = DA_USERCODE.client();
-      if (!c || !c.database || typeof c.database.rpc !== 'function') return;
-      var page = (location.pathname.split('/').pop() || 'index').replace(/\.html$/, '') || 'index';
-      var ua = navigator.userAgent || '';
-      var dev = /iPad|Tablet/i.test(ua) ? 'tablet'
-        : (/iPhone|Android.*Mobile|Mobile/i.test(ua) ? 'phone' : 'desktop');
-      c.database.rpc('da_visit_log', { p_page: page, p_device: dev }).catch(function () {});
-    } catch (e) {}
-  }
 
   function boot() {
     ensureParts().then(beat);
