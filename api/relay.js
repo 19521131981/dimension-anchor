@@ -35,16 +35,29 @@ module.exports = async function (req, res) {
   const call = CORE.callModelWith({ key: CH.key, model: CH.model, host: CH.host, path: CH.path });
 
   try {
-    /* DeepSeek 要求：用了 response_format=json_object，prompt 里就必须出现 "json" 字样，
-       否则直接 400。传讯的 system 是前端按角色档案临时拼的，不一定带这个词，
-       这里统一补一句，保证解析格式稳定。 */
-    const sys = String(ctx.system || '');
-    const sysFinal = /json/i.test(sys) ? sys : sys + '\n\n只输出 JSON：{"text":"你要说的话"}';
+    /* 支持两种入参：
+       1) 标准 messages 数组（推荐，含完整对话历史）
+       2) 旧的 system + user 两段式（兼容） */
+    let messages = Array.isArray(ctx.messages) && ctx.messages.length
+      ? ctx.messages.map(m => ({ role: m.role, content: String(m.content || '') }))
+      : null;
 
-    const r = await call([
-      { role: 'system', content: sysFinal },
-      { role: 'user', content: String(ctx.user || '') }
-    ], {
+    if (!messages) {
+      const sys = String(ctx.system || '');
+      const sysFinal = /json/i.test(sys) ? sys : sys + '\n\n只输出 JSON：{"text":"你要说的话"}';
+      messages = [
+        { role: 'system', content: sysFinal },
+        { role: 'user', content: String(ctx.user || '') }
+      ];
+    }
+
+    /* DeepSeek 要求：开了 json_object 模式，prompt 里必须出现 "json" 字样 */
+    const sysMsg = messages.find(m => m.role === 'system');
+    if (sysMsg && !/json/i.test(sysMsg.content)) {
+      sysMsg.content += '\n\n只输出 JSON：{"text":"你要说的话"}';
+    }
+
+    const r = await call(messages, {
       temperature: Math.min(1.2, Number(ctx.temperature) || 0.95),
       maxTokens: Math.min(900, Number(ctx.maxTokens) || 300)
     });
