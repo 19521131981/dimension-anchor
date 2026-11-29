@@ -8,6 +8,9 @@ const CORE = require('../lib/interpret-core');
 
 const ALLOWED_ORIGINS = ['https://dimanchor.xyz', 'https://dimension-anchor.vercel.app'];
 
+/* 直播式生成有时要十几秒，默认 10s 会被切断 */
+module.exports.config = { maxDuration: 60 };
+
 module.exports = async function (req, res) {
   const origin = (req.headers && req.headers.origin) || '';
   res.setHeader('Access-Control-Allow-Origin',
