@@ -252,5 +252,20 @@ try {
 <script src="assets/js/media-lazy.js?v=20261129g" defer></script>
 <script src="assets/js/da-notice.js?v=20261129zn" defer></script>
 <script src="assets/js/da-quota.js?v=20261129zg" defer></script>
+<script>
+/* 版本守护：页面里若还是旧版脚本（浏览器缓存了半套文件），
+   带着时间戳重载一次。同一次会话最多重载一次，避免死循环。 */
+(function () {
+  var WANT = '20261129zp';
+  var tag = document.querySelector('script[src*="relay.js"]');
+  if (!tag) return;
+  var m = tag.src.match(/v=([0-9a-z]+)/i);
+  if (!m || m[1] === WANT) return;
+  var key = 'DA_RELAY_GUARD';
+  if (sessionStorage.getItem(key) === WANT) return;
+  try { sessionStorage.setItem(key, WANT); } catch (e) {}
+  location.replace(location.pathname + '?_=' + Date.now() + location.hash);
+})();
+</script>
 </body>
 </html>
