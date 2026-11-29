@@ -59,7 +59,8 @@ module.exports = async function (req, res) {
 
     const opt = {
       temperature: Math.min(1.2, Number(ctx.temperature) || 0.95),
-      maxTokens: Math.min(900, Number(ctx.maxTokens) || 300)
+      maxTokens: Math.min(900, Number(ctx.maxTokens) || 300),
+      json: false    /* 传讯只要一句话，不开 json_object——长提示词下它会吐空格 */
     };
 
     /* 模型偶尔会回空或回不出 text。先原样重试一次——

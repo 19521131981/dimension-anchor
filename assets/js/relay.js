@@ -445,7 +445,7 @@ window.DA_RELAY = (function () {
       (o.passphrase ? '【暗号】' + o.passphrase + '（若自然可在回应中呼应一次，不要生硬）\n' : '') +
       '【她想说的话】' + (o.words || '（沉默）') + '\n\n' +
       '本轮暗牌（只影响语气，不可提及）：' + (o.draw || '') + '\n\n' +
-      '只输出 JSON：{"text":"回复内容"}';
+      '直接输出你要说的那一句话，不要 JSON、不要 Markdown、不要解释。';
     return sys;
   }
 
