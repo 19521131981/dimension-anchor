@@ -73,7 +73,7 @@ module.exports = async function (req, res) {
       const parsed = CORE.parseJSON(rr.text);
       if (!parsed || !Array.isArray(parsed.chapters)) {
         /* 临时诊断：看模型到底吐了什么（只截取前 300 字，不含密钥） */
-        if (!rawSample) rawSample = String(rr.text || '').slice(0, 400);
+        if (!rawSample) rawSample = String(rr.text || '').slice(0, 8000);
         rejects.push('第' + (attempt + 1) + '次输出结构无法解析');
       } else {
         const ch = CORE.normalizeChapters(parsed.chapters);
