@@ -85,7 +85,12 @@
       '.daq__msg{margin:8px 0 0;font-size:12px;color:#FFD98E;min-height:16px}',
       '.daq__msg.is-err{color:#FFB4A8}',
       '.daq__close{width:100%;margin-top:6px;padding:10px 0;border-radius:999px;cursor:pointer;font-size:13px;',
-      'letter-spacing:.14em;color:#F3ECFF;background:transparent;border:1px solid rgba(215,197,164,.3)}'
+      'letter-spacing:.14em;color:#F3ECFF;background:transparent;border:1px solid rgba(215,197,164,.3)}',
+      '.daq-toast{position:fixed;left:50%;bottom:26px;transform:translateX(-50%) translateY(10px);z-index:260;',
+      'padding:10px 16px;border-radius:999px;font-size:12.5px;letter-spacing:.04em;color:#1E1633;',
+      'background:linear-gradient(180deg,#F7E4BC,#E8CF9E);box-shadow:0 14px 34px -16px rgba(0,0,0,.8);',
+      'opacity:0;transition:opacity .25s ease,transform .25s ease;pointer-events:none}',
+      '.daq-toast.is-on{opacity:1;transform:translateX(-50%) translateY(0)}'
     ].join('');
     document.head.appendChild(s);
   }
@@ -296,6 +301,43 @@
     });
   }
 
+
+  function toast(text) {
+    var el = document.createElement('div');
+    el.className = 'daq-toast';
+    el.textContent = text;
+    document.body.appendChild(el);
+    requestAnimationFrame(function () { el.classList.add('is-on'); });
+    setTimeout(function () {
+      el.classList.remove('is-on');
+      setTimeout(function () { el.remove(); }, 300);
+    }, 2600);
+  }
+
+  /* 付款后用户往往停在页面上不动，靠开页面领取会等很久。
+     这里每 45 秒看一眼有没有新到账，有就直接领掉并提示一句。 */
+  var lastCheck = 0;
+  function autoClaim() {
+    if (document.hidden) return;
+    if (!window.DA_AUTH || typeof DA_AUTH.uid !== 'function' || !DA_AUTH.uid()) return;
+    if (!window.DA_USERCODE || typeof DA_USERCODE.claimAll !== 'function') return;
+    var now = Date.now();
+    if (now - lastCheck < 40000) return;
+    lastCheck = now;
+    DA_USERCODE.claimAll().then(function (r) {
+      var added = (r && r.added) || 0;
+      if (added > 0) {
+        paint(true);
+        toast('已到账 ' + added + ' 次');
+        var modal = document.getElementById('daqModal');
+        if (modal) {
+          var t = modal.querySelector('.daq__t');
+          if (t) t.textContent = '剩余 ' + left() + ' 次';
+        }
+      }
+    }).catch(function () {});
+  }
+
   function build() {
     if (built || !document.body) return;
     built = true;
@@ -318,6 +360,11 @@
     paint();
     /* 兑换/领取之后刷新一次，避免长期停在旧数字 */
     setInterval(function () { paint(); }, 4000);
+    setInterval(autoClaim, 45000);
+    document.addEventListener('visibilitychange', function () {
+      if (!document.hidden) autoClaim();
+    });
+    setTimeout(autoClaim, 6000);
   }
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', build);
