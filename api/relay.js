@@ -57,14 +57,23 @@ module.exports = async function (req, res) {
       sysMsg.content += '\n\n只输出 JSON：{"text":"你要说的话"}';
     }
 
-    const r = await call(messages, {
+    const opt = {
       temperature: Math.min(1.2, Number(ctx.temperature) || 0.95),
       maxTokens: Math.min(900, Number(ctx.maxTokens) || 300)
-    });
-    const j = CORE.parseJSON(r.text);
-    const text = String((j && j.text) || '').trim();
-    if (!text) { res.status(200).json({ ok: false, error: '回复内容为空', model: r.model }); return; }
-    res.status(200).json({ ok: true, model: r.model, text: text });
+    };
+
+    /* 模型偶尔会回空或回不出 text。先原样重试一次——
+       用户要的是 TA 说一句话，不是一个错误提示。重试仍失败才如实返回错误。 */
+    let r = null, text = '';
+    for (let attempt = 0; attempt < 2; attempt++) {
+      r = await call(messages, opt);
+      const j = CORE.parseJSON(r.text);
+      text = String((j && j.text) || (j && j.content) || '').trim();
+      if (!text) text = String(r.text || '').trim();
+      if (text) break;
+    }
+    if (!text) { res.status(200).json({ ok: false, error: '传讯没有返回内容', model: r && r.model }); return; }
+    res.status(200).json({ ok: true, model: r && r.model, text: text });
   } catch (e) {
     res.status(200).json({ ok: false, error: String((e && e.message) || e).slice(0, 200) });
   }

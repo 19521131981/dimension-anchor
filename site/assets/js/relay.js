@@ -470,7 +470,11 @@ window.DA_RELAY = (function () {
         if (timer) clearTimeout(timer);
         return r.json().catch(function () { return {}; }).then(function (j) {
           if (!r.ok || !j) throw new Error((j && j.error) || '通道返回为空');
-          return j.text || '';
+          /* 服务端用 HTTP 200 + ok:false 返回业务错误（回复为空、模型报错等）。
+             这里必须检查，否则会被当成成功落到兜底句，用户以为信号稳定其实什么都没收到。 */
+          if (j.ok === false) throw new Error(j.error || '传讯没有返回内容');
+          if (!j.text) throw new Error('传讯没有返回内容');
+          return j.text;
         });
       }).catch(function (e) {
         if (timer) clearTimeout(timer);
@@ -480,7 +484,13 @@ window.DA_RELAY = (function () {
         throw e;
       });
     }
-    return once().catch(function () { return once(); });   /* 冷启动重试一次 */
+    /* 只对网络/超时类错误重试一次；服务端明确回的业务错误不重试，
+       否则同一次发送会多调用一次模型。 */
+    return once().catch(function (e) {
+      var msg = String((e && e.message) || '');
+      if (/等待太久|fetch|network|Failed to fetch/i.test(msg)) return once();
+      throw e;
+    });
   }
 
   function oracleReply(o) {
@@ -491,12 +501,16 @@ window.DA_RELAY = (function () {
     return callOracle(messages, { temperature: 0.9, maxTokens: 200 }).then(function (t) {
       var j = parseJSON(t);
       var text = (j && j.text ? String(j.text).trim() : '') || String(t || '').trim();
+      /* 兜底句也要像活人在说话：轮换几句，不再每条都「……我在听。」 */
+      var mid = ['……我在听。', '嗯，你说。', '我在。', '听着呢。', '……继续。'];
       var fallback = history.length === 0
         ? ((o.userName || '你') + '，我在。')
-        : '……我在听。';
+        : mid[Math.floor(Math.random() * mid.length)];
       text = text || fallback;
       var err = validate(text);
-      if (err && err.cleaned) text = err.cleaned;
+      /* 清理违规词后如果句子被删空，宁可保留原文，也不能回落到兜底句——
+         兜底句连续出现就会被看成「模型坏了」。 */
+      if (err && err.cleaned) text = err.cleaned || text;
       return text;
     });
   }
