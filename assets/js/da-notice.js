@@ -107,6 +107,44 @@
     });
   }
 
+
+  /* ══ 自愈 ══════════════════════════════════════════════════════════
+     页面脚本没加载完整时，用户看到的是「点了没反应 / 白屏 / 卡住」，
+     但刷新也可能还是坏的（缓存里是半套文件）。这里兜一个出口：
+     连续出现脚本错误，就浮一条提示，点一下带时间戳重载并清掉半套缓存。 */
+  var errCount = 0, healShown = false;
+  function showHeal() {
+    if (healShown) return;
+    healShown = true;
+    var bar = document.createElement('div');
+    bar.id = 'daHeal';
+    bar.style.cssText = [
+      'position:fixed;left:50%;bottom:18px;transform:translateX(-50%);z-index:300;',
+      'display:flex;align-items:center;gap:10px;padding:10px 14px;border-radius:12px;',
+      'font-size:12px;color:#FFF3DC;background:rgba(46,32,74,.96);',
+      'border:1px solid rgba(215,197,164,.46);box-shadow:0 16px 40px -20px rgba(0,0,0,.9)'
+    ].join('');
+    bar.innerHTML = '<span>页面好像没加载完整</span>' +
+      '<button id="daHealBtn" type="button" style="padding:6px 12px;border-radius:999px;cursor:pointer;' +
+      'font-size:12px;color:#1E1633;background:#F3DFB4;border:0">修复并重载</button>';
+    document.body.appendChild(bar);
+    bar.querySelector('#daHealBtn').addEventListener('click', function () {
+      /* 只清本页的资源缓存标记，不动次数与记录 */
+      try { sessionStorage.clear(); } catch (e) {}
+      var u = location.pathname + location.search +
+        (location.search ? '&' : '?') + 'r=' + Date.now() + location.hash;
+      location.replace(u);
+    });
+  }
+  window.addEventListener('error', function () {
+    errCount += 1;
+    if (errCount >= 3) setTimeout(showHeal, 600);
+  }, true);
+  window.addEventListener('unhandledrejection', function () {
+    errCount += 1;
+    if (errCount >= 3) setTimeout(showHeal, 600);
+  });
+
   function boot() {
     setTimeout(run, 1200);
     if (window.DA_AUTH && typeof DA_AUTH.onChange === 'function') {
