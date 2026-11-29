@@ -73,10 +73,13 @@
     document.head.appendChild(s);
   }
 
-  function paint() {
+  var lastPainted = -1;
+  function paint(force) {
     var el = document.getElementById('daqPill');
     if (!el) return;
     var n = left();
+    if (!force && n === lastPainted) return;   /* 数字没变就不动 DOM */
+    lastPainted = n;
     el.innerHTML = '<i>✦</i><span>剩余 ' + n + ' 次</span>';
     el.classList.toggle('is-low', n <= 0);
   }
@@ -222,7 +225,7 @@
     });
     paint();
     /* 兑换/领取之后刷新一次，避免长期停在旧数字 */
-    setInterval(paint, 4000);
+    setInterval(function () { paint(); }, 4000);
   }
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', build);

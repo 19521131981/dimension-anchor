@@ -87,6 +87,8 @@
     if (!window.DA_AUTH || typeof DA_AUTH.uid !== 'function' || !DA_AUTH.uid()) return;
     if (localStorage.getItem(SEEN) === '1') return;
     busy = true;
+    /* 先落标记：cloud 请求慢时用户可能立刻刷新，否则会重复弹 */
+    try { localStorage.setItem(SEEN, '1'); } catch (e) {}
 
     ensureParts().then(function () {
       if (!window.DA_USERCODE || typeof DA_USERCODE.claimAll !== 'function') {
@@ -97,11 +99,9 @@
       }
       DA_USERCODE.claimAll().then(function (r) {
         busy = false;
-        localStorage.setItem(SEEN, '1');
         show((r && r.added) || 0);
       }).catch(function () {
         busy = false;
-        localStorage.setItem(SEEN, '1');
         show(0);
       });
     });

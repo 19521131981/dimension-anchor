@@ -159,6 +159,14 @@ window.DA_ACCESS = (function () {
       return d;
     }).catch(function () { return null; });
   }
+  /* 有未确认的扣费（pending / batch）时不做覆盖：异步扣款可能还没到云端，
+     此时拉取会把刚扣掉的次数又加回来，用户刷新就看见数字跳回。 */
+  var _syncCloudRaw = syncCloud;
+  syncCloud = function () {
+    var st = load();
+    if (st.pending || st.batch) return Promise.resolve(null);
+    return _syncCloudRaw();
+  };
   function pushTake(n) {
     return cloudRpc('da_q_take', { p_n: Math.max(1, Number(n) || 1) }).then(function (d) {
       if (d && d.ok === false && d.reason === 'NO_QUOTA') return syncCloud();
