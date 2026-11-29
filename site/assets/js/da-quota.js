@@ -69,6 +69,13 @@
       'color:#FFE3A8;font-weight:600;user-select:all;-webkit-user-select:all;word-break:break-all}',
       '.daq__copy{display:block;width:100%;margin:10px 0 0}',
       '.daq__hint{margin:9px 0 0;font-size:11.5px;line-height:1.8;color:rgba(240,232,255,.6)}',
+      '.daq__memo{display:flex;align-items:center;gap:8px;margin:9px 0 0;padding:9px 10px;',
+      'border-radius:9px;background:rgba(255,227,168,.1);border:1px dashed rgba(255,227,168,.4)}',
+      '.daq__memo span{font-size:10px;letter-spacing:.14em;color:rgba(255,227,168,.75);white-space:nowrap}',
+      '.daq__memo b{flex:1;min-width:0;font-size:14px;letter-spacing:.06em;color:#FFE3A8;',
+      'word-break:break-all;user-select:all;-webkit-user-select:all}',
+      '.daq__memo button{padding:5px 9px;border-radius:7px;cursor:pointer;font-size:11px;',
+      'color:#1E1633;background:#F3DFB4;border:0;white-space:nowrap}',
       '.daq__msg{margin:8px 0 0;font-size:12px;color:#FFD98E;min-height:16px}',
       '.daq__msg.is-err{color:#FFB4A8}',
       '.daq__close{width:100%;margin-top:6px;padding:10px 0;border-radius:999px;cursor:pointer;font-size:13px;',
@@ -104,7 +111,13 @@
         '<div class="daq__sec">' +
           '<p class="daq__k">你的专属编码</p>' +
           '<p class="daq__v daq__code" id="daqCode">读取中…</p>' +
-          '<p class="daq__v" id="daqCodeHint" style="font-size:11px;opacity:.6;margin-top:4px">付款时在备注里写「编码 + 次数」</p>' +
+          '<div class="daq__memo" id="daqMemoBox" hidden>' +
+            '<span>付款备注</span>' +
+            '<b id="daqMemo">—</b>' +
+            '<button id="daqMemoCopy" type="button">复制</button>' +
+          '</div>' +
+          '<p class="daq__hint" id="daqCodeHint">把上面这行原样填进付款备注，核对最快；' +
+            '次数那一栏改成你要的档位即可。</p>' +
         '</div>' +
 
         '<div class="daq__sec">' +
@@ -117,7 +130,7 @@
           '<p class="daq__k">方式二 · 加小作者微信转账</p>' +
           '<p class="daq__wechat" id="daqWechat">—</p>' +
           '<button class="daq__btn daq__copy" id="daqCopy" type="button">复制微信号</button>' +
-          '<p class="daq__hint">不加码也没关系：加上面这个微信，转账后把「编码 + 次数」发给她，' +
+          '<p class="daq__hint">不加码也没关系：加上面这个微信，转账时备注写上面那行，' +
             '她会回你一串占卜码，回来这里兑换就行。</p>' +
         '</div>' +
 
@@ -156,6 +169,29 @@
       Promise.resolve(DA_USERCODE.ensureCode ? DA_USERCODE.ensureCode() : DA_USERCODE.myCode())
         .then(function (c) {
           codeEl.textContent = c ? DA_USERCODE.pretty(c) : '暂时取不到，稍后再试';
+          if (!c) return;
+          var memoBox = el.querySelector('#daqMemoBox');
+          var memoEl = el.querySelector('#daqMemo');
+          var memoBtn = el.querySelector('#daqMemoCopy');
+          var memo = DA_USERCODE.pretty(c) + ' + 9次';
+          memoEl.textContent = memo;
+          memoBox.hidden = false;
+          memoBtn.addEventListener('click', function () {
+            var done = function () {
+              memoBtn.textContent = '已复制';
+              setTimeout(function () { memoBtn.textContent = '复制'; }, 1600);
+            };
+            if (navigator.clipboard && navigator.clipboard.writeText) {
+              navigator.clipboard.writeText(memo).then(done).catch(fb);
+            } else fb();
+            function fb() {
+              var t = document.createElement('textarea');
+              t.value = memo; t.style.position = 'fixed'; t.style.opacity = '0';
+              document.body.appendChild(t); t.select();
+              try { document.execCommand('copy'); done(); } catch (e) { memoBtn.textContent = '长按复制'; }
+              t.remove();
+            }
+          });
         }).catch(function () { codeEl.textContent = '暂时取不到，稍后再试'; });
 
       /* 收款方式 */
