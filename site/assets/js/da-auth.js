@@ -260,6 +260,15 @@ window.DA_AUTH = (function () {
     var sc = [].slice.call(document.querySelectorAll('script[src*="sdk"]'))
       .map(function (x) { return x.src.replace(location.origin, ''); });
     html.push('脚本: ' + (sc.length ? sc.join(' , ') : '页面未引入'));
+    /* 登录态排查：localStorage 能不能写、SDK 会话与快照各在不在 */
+    try {
+      localStorage.setItem('__da_probe__', '1'); localStorage.removeItem('__da_probe__');
+      html.push('存储: 可写');
+    } catch (e) { html.push('存储: 不可写（Safari 可能限制了网站数据）'); }
+    var sdkSess = false;
+    try { sdkSess = !!localStorage.getItem(SDK_SESSION_KEY); } catch (e) {}
+    html.push('SDK会话: ' + (sdkSess ? '在' : '无') + ' · 快照: ' + (loadBackup() ? '在' : '无'));
+    html.push('当前登录: ' + (uid() ? '是' : '否'));
     html.push('UA: ' + (navigator.userAgent || '').slice(0, 60));
     return html.join('\n');
   }
