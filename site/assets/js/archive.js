@@ -15,6 +15,7 @@ window.DA_ARCHIVE_UI = (function () {
 
   var A = window.DA_ARCHIVE;
   var S = window.DA_STORE;
+  var T = window.DA_TAROT;   /* 传讯里每条 TA 回复背后的牌，查完整牌意用 */
 
   var $ = function (s) { return document.querySelector(s); };
   var esc = function (s) {
@@ -42,6 +43,21 @@ window.DA_ARCHIVE_UI = (function () {
       return (c.reversed ? '逆·' : '正·') + (c.cn || '牌');
     });
   }
+  /* 传讯背后的牌：{id:'m18', rev:false} → 完整牌意 */
+  function drawInfo(card) {
+    if (!card || !T || !T.byId) return null;
+    var c = T.byId(card.id);
+    if (!c) return null;
+    var rev = !!card.rev;
+    return {
+      cn: c.cn || '牌', en: c.en || '',
+      orient: rev ? '逆位' : '正位',
+      kw: (rev ? (c.kr || []) : (c.ku || [])).join(' · '),
+      core: (rev ? c.rev : c.up) || '',
+      love: c.love || '', mood: c.mood || ''
+    };
+  }
+
   /* 一次占卜的解读摘要：取正文第一段 */
   function gistOf(r) {
     var chs = r.chapters || [];
@@ -176,6 +192,38 @@ window.DA_ARCHIVE_UI = (function () {
     return '<div class="arp__sec"><b>' + esc(t) + '</b><i></i></div>';
   }
 
+  /* 一段传讯的完整内容：逐条消息 + 每条 TA 回复背后的牌与牌意 */
+  function threadDetailHTML(msgs) {
+    if (!msgs.length) return '<p class="arp__txt"><em>这段信号还没有留下对话。</em></p>';
+    var out = '<div class="arp__thread-log">';
+    msgs.forEach(function (m) {
+      var mine = m.role === 'me';
+      var when = m.at ? fmtTime(m.at) : '';
+      out += '<div class="arp__msg' + (mine ? ' arp__msg--me' : '') + '">' +
+        '<div class="arp__msg-h"><b>' + (mine ? '你' : 'TA') + '</b>' +
+        (when ? '<span>' + esc(when) + '</span>' : '') + '</div>' +
+        '<div class="arp__msg-body">' + esc(m.text == null ? '' : m.text) + '</div>';
+      /* TA 的每条回复背后都抽了一张牌：牌面 + 正逆位 + 关键词 + 完整牌意 */
+      if (!mine && m.card) {
+        var info = drawInfo(m.card);
+        if (info) {
+          out += '<div class="arp__draw">' +
+            '<div class="arp__draw-h"><span class="arp__draw-card">' +
+              esc(info.cn) + (info.en ? ' · ' + esc(info.en) : '') + '</span>' +
+              '<span class="arp__draw-orient">' + esc(info.orient) + '</span></div>' +
+            (info.kw ? '<p class="arp__draw-kw">' + esc(info.kw) + '</p>' : '') +
+            (info.core ? '<p class="arp__draw-core">' + esc(info.core) + '</p>' : '') +
+            (info.love ? '<p class="arp__draw-love"><em>关系里的意思：</em>' + esc(info.love) + '</p>' : '') +
+            (info.mood ? '<p class="arp__draw-mood"><em>此刻的心情：</em>' + esc(info.mood) + '</p>' : '') +
+            '</div>';
+        }
+      }
+      out += '</div>';
+    });
+    out += '</div>';
+    return out;
+  }
+
   function popHTML(d) {
     var html = '<div class="arp">';
     html += '<p class="arp__kind">Character Dossier</p>';
@@ -224,16 +272,22 @@ window.DA_ARCHIVE_UI = (function () {
       }
     }
 
-    /* 传讯记录 */
+    /* 传讯记录：每条会话可点开，看完整对话 + 背后抽到的牌 */
     if (d.times.threads) {
       html += sec('传讯记录');
-      d.threads.slice(0, 3).forEach(function (t) {
-        var taMsgs = (t.messages || []).filter(function (m) { return m.role === 'ta'; });
-        var myMsgs = (t.messages || []).filter(function (m) { return m.role === 'me'; });
-        var last = (t.messages || [])[(t.messages || []).length - 1];
-        html += '<p class="arp__li"><b>' + fmtTime(t.at) + '</b> 开始的信号 · ' +
-          '你们聊了 ' + myMsgs.length + ' 条 / TA 回了 ' + taMsgs.length + ' 条' +
-          (last ? '　<em>最后一句在 ' + fmtTime(last.at) + '</em>' : '') + '</p>';
+      d.threads.forEach(function (t, ti) {
+        var msgs = t.messages || [];
+        var taMsgs = msgs.filter(function (m) { return m.role === 'ta'; });
+        var myMsgs = msgs.filter(function (m) { return m.role === 'me'; });
+        var last = msgs[msgs.length - 1];
+        var key = 'th_' + ti;
+        html += '<button class="arp__thread" type="button" data-thread="' + key + '" aria-expanded="false">' +
+          '<span class="arp__thread-h"><b>' + fmtTime(t.at) + '</b> 开始的信号 · ' +
+          '你说 ' + myMsgs.length + ' 条 / TA 回 ' + taMsgs.length + ' 条' +
+          (last ? '　<em>最后一句在 ' + fmtTime(last.at) + '</em>' : '') + '</span>' +
+          '<span class="arp__thread-go">展开细看 ↓</span></button>';
+        html += '<div class="arp__thread-body" data-thread-body="' + key + '" hidden>' +
+          threadDetailHTML(msgs) + '</div>';
       });
     }
 
@@ -280,6 +334,18 @@ window.DA_ARCHIVE_UI = (function () {
     $('#arPopBody').innerHTML = popHTML(d);
     $('#arPop').hidden = false;
     document.body.style.overflow = 'hidden';
+    /* 传讯记录：点一条展开/收起完整对话 */
+    Array.prototype.forEach.call($('#arPopBody').querySelectorAll('[data-thread]'), function (btn) {
+      btn.addEventListener('click', function () {
+        var key = btn.getAttribute('data-thread');
+        var body = $('#arPopBody').querySelector('[data-thread-body="' + key + '"]');
+        if (!body) return;
+        var open = body.hidden;
+        body.hidden = !open;
+        btn.setAttribute('aria-expanded', open ? 'true' : 'false');
+        btn.querySelector('.arp__thread-go').textContent = open ? '收起 ↑' : '展开细看 ↓';
+      });
+    });
   }
   function closePop() {
     $('#arPop').hidden = true;

@@ -575,3 +575,47 @@ html[data-motion="reduced"] .ar-seal b { animation: none; }
     backdrop-filter: none !important;
   }
 }
+
+/* ══ 传讯记录：可展开的完整对话 + 背后的牌 ══ */
+.arp__thread {
+  display: flex; flex-direction: column; gap: 5px; width: 100%;
+  margin: 8px 0 0; padding: 11px 13px;
+  border: 1px solid rgba(220, 196, 150, .22); border-radius: 10px;
+  background: rgba(40, 30, 72, .38); color: inherit;
+  font: inherit; text-align: left; cursor: pointer;
+  transition: border-color .2s, background .2s;
+}
+.arp__thread:hover, .arp__thread[aria-expanded="true"] {
+  border-color: rgba(220, 196, 150, .5); background: rgba(52, 40, 88, .5);
+}
+.arp__thread-h { font-size: 12.5px; line-height: 1.6; }
+.arp__thread-go { font-size: 11px; color: rgba(220, 196, 150, .78); letter-spacing: .08em; }
+.arp__thread-body { margin: 6px 0 14px; }
+.arp__thread-log { display: flex; flex-direction: column; gap: 12px; }
+.arp__msg {
+  padding: 10px 12px; border-radius: 10px;
+  background: rgba(74, 58, 118, .28);
+  border-left: 2px solid rgba(200, 180, 240, .5);
+}
+.arp__msg--me {
+  background: rgba(120, 90, 60, .2);
+  border-left-color: rgba(220, 190, 140, .5);
+}
+.arp__msg-h { display: flex; align-items: baseline; gap: 8px; margin-bottom: 6px; }
+.arp__msg-h b { font-size: 12px; color: rgba(235, 220, 190, .92); letter-spacing: .06em; }
+.arp__msg-h span { font-size: 10.5px; opacity: .55; }
+.arp__msg-body { font-size: 13px; line-height: 1.75; color: var(--ar-ink); white-space: pre-wrap; word-break: break-word; }
+.arp__draw {
+  margin-top: 10px; padding: 10px 12px; border-radius: 8px;
+  background: rgba(20, 14, 40, .42); border: 1px dashed rgba(220, 196, 150, .28);
+}
+.arp__draw-h { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.arp__draw-card { font-size: 12.5px; color: #F3D9A8; letter-spacing: .04em; }
+.arp__draw-orient {
+  font-size: 10.5px; padding: 2px 8px; border-radius: 20px;
+  background: rgba(220, 196, 150, .16); color: rgba(243, 217, 168, .9);
+}
+.arp__draw-kw { margin: 7px 0 0; font-size: 11.5px; color: rgba(190, 178, 216, .82); }
+.arp__draw-core { margin: 7px 0 0; font-size: 12.5px; line-height: 1.7; color: var(--ar-ink); }
+.arp__draw-love, .arp__draw-mood { margin: 6px 0 0; font-size: 12px; line-height: 1.65; color: rgba(214, 202, 232, .88); }
+.arp__draw-love em, .arp__draw-mood em { font-style: normal; color: rgba(220, 196, 150, .78); }
