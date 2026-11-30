@@ -239,6 +239,8 @@ window.DA_MAIL = (function () {
     if ('status' in patch) row.status = patch.status;
     if ('title' in patch) row.title = patch.title;
     if ('body' in patch) row.body = patch.body;
+    if ('charId' in patch) row.char_id = patch.charId;
+    if ('charName' in patch) row.char_name = patch.charName;
     if ('letterType' in patch) row.letter_type = patch.letterType;
     row.updated_at = new Date().toISOString();
     return scoped(state.cloud.database.from('letters').update(row).eq('lid', l)).select()

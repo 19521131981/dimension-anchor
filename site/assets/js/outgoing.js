@@ -92,6 +92,10 @@
     els.cTitle.value = rec ? (rec.title || '') : '';
     els.cBody.value = rec ? (rec.body || '') : '';
     if (rec) {
+      /* 收信人必须无条件恢复：以前只有「档案下拉可见」时才写回，
+         没档案的用户（toChar 隐藏、只显示 toName 输入框）点开草稿时
+         收信人是空的，点「封印寄出」就卡在「先挑一位收信的角色」——
+         正文标题全在，却寄不出去。 */
       if (rec.charId && !els.toChar.hidden) {
         els.toChar.value = rec.charId;
         if (els.toChar.selectedOptions[0] && els.toChar.selectedOptions[0].value !== rec.charId) {
@@ -101,7 +105,11 @@
         var hit = Array.prototype.filter.call(els.toChar.options, function (o) { return o.textContent === rec.charName; })[0];
         if (hit) els.toChar.value = hit.value; else { els.toChar.value = '__custom'; els.toName.hidden = false; els.toName.value = rec.charName; }
       } else {
+        /* 没有档案下拉（或草稿没绑定档案 id）：一律写回自定义名输入框，
+           并确保它可见，否则用户看不见、也寄不出去。 */
         els.toName.value = rec.charName || '';
+        if (!els.toChar.hidden) els.toChar.value = '__custom';
+        els.toName.hidden = false;
       }
     }
     updateCount();
@@ -168,8 +176,10 @@
     var d = readEditor();
     var p = editId
       ? M.patch(editId, { title: d.title, body: d.body, letterType: '手写信' }).then(function (rec) {
+          /* 收信人也要一起落库：以前只 patch 了 charId，没写 charName，
+             改名后草稿里名字还是旧的，点开时看着像「收信人丢了」。 */
           if (rec.charId !== d.charId || rec.charName !== d.charName) {
-            return M.patch(editId, { charId: d.charId }).then(function () { return M.get(editId); });
+            return M.patch(editId, { charId: d.charId, charName: d.charName }).then(function () { return M.get(editId); });
           }
           return rec;
         })
@@ -209,7 +219,11 @@
     els.dlgSend.textContent = '封印中…';
     var d = readEditor();
     var ensure = editId
-      ? M.patch(editId, { title: d.title, body: d.body }).then(function () { return editId; })
+      ? M.patch(editId, { title: d.title, body: d.body, charId: d.charId, charName: d.charName })
+          .then(function () { return editId; })
+          /* 旧草稿归属异常（比如登录前写的）导致 patch 失败时，别卡住寄出：
+             正文已在编辑器里，直接按原 id 尝试封印；真不存在 sendLetter 自己会报错。 */
+          .catch(function () { return editId; })
       : M.createOutgoing(d).then(function (rec) { editId = rec.id; return rec.id; });
 
     ensure.then(function (id) { return M.sendLetter(id); })
