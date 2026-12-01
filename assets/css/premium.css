@@ -259,6 +259,11 @@ body.pm-admin #toast[hidden] { display: none; }
   margin: 10px 0 0; text-align: center;
   font-size: 12px; letter-spacing: .1em; color: #A9863F;
 }
+.pm-price__story {
+  margin: 12px 0 2px; padding: 11px 12px; border-radius: 10px;
+  background: rgba(201,162,104,.10); border: 1px solid rgba(201,162,104,.24);
+  font-size: 12px; line-height: 1.95; color: #62477E; text-align: left; letter-spacing: .02em;
+}
 .pm-contact {
   display: flex; align-items: center; justify-content: center;
   flex-wrap: wrap; gap: 8px;

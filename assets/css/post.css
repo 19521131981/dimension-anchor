@@ -1162,6 +1162,11 @@ html[data-motion="reduced"] .scene__img, html[data-motion="reduced"] .gen__env, 
 .im-price__row:last-of-type { border-bottom: 0; }
 .im-price__row b { color: var(--gold); font-size: 15px; font-weight: 500; }
 .im-price__note { margin: 10px 0 0; text-align: center; font-size: 12px; letter-spacing: .1em; color: var(--gold); opacity: .7; }
+.im-price__story {
+  margin: 12px 0 2px; padding: 11px 12px; border-radius: 10px;
+  background: rgba(216,198,162,.07); border: 1px solid rgba(216,198,162,.20);
+  font-size: 12px; line-height: 1.95; color: rgba(247,241,255,.78); text-align: left; letter-spacing: .02em;
+}
 .im-contact {
   display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 8px;
   margin: 0 0 16px; padding: 11px 12px; border-radius: var(--r-sm);
