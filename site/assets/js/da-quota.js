@@ -134,11 +134,11 @@
         '<div class="daq__sec">' +
           '<p class="daq__k">价格</p>' +
           '<div class="daq__price">' +
-            '<div><span>9 次</span><b>¥5.99</b></div>' +
-            '<div><span>31 次</span><b>¥18</b></div>' +
-            '<div><span>39 次</span><b>¥19.99</b></div>' +
-            '<div><span>80 次</span><b>¥39.99</b></div>' +
-            '<div><span>99 次</span><b>¥44.99</b></div>' +
+            '<div><span>9 次</span><b>¥11.9</b></div>' +
+            '<div><span>35 次</span><b>¥30.9</b></div>' +
+            '<div><span>39 次</span><b>¥35.9</b></div>' +
+            '<div><span>99 次</span><b>¥69.9</b></div>' +
+            '<div><span>199 次</span><b>¥119.9</b></div>' +
             '<div class="daq__price-more"><span>更多档位</span><b>微信问</b></div>' +
           '</div>' +
           '<p class="daq__per">次数可拆分使用：抽牌解读 1 次，传讯每 2 条 1 次</p>' +
