@@ -767,6 +767,7 @@ window.DA_AUTH = (function () {
           '<button class="btn btn--quiet" type="button" id="authMyCodeCopy">复制</button>' +
         '</div>' +
         '<p class="auth__mycode-tip">付款备注写这个编码 + 次数，每天统一发放。</p>' +
+        '<p class="auth__schedule">✦ 小作者每晚 10 点上线，为付费用户充值占卜码，付款后当晚统一到账。</p>' +
       '</div>' +
       '<div class="auth__profile">' +
         '<p class="auth__profile-h">个人资料 <em>选填 · 只保存在这台设备</em></p>' +

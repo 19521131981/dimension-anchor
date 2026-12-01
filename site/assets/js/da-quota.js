@@ -81,6 +81,7 @@
       'border-radius:8px;background:rgba(255,255,255,.05);font-size:12px;color:rgba(247,241,255,.82)}',
       '.daq__price b{font-size:13px;color:#FFE3A8;font-weight:600;letter-spacing:.02em}',
       '.daq__per{margin:9px 0 0;font-size:11px;color:rgba(240,232,255,.5);text-align:center}',
+      '.daq__schedule{margin:9px 0 0;padding:8px 10px;border-radius:8px;background:rgba(215,197,164,.13);border:1px solid rgba(215,197,164,.4);font-size:11px;line-height:1.7;font-weight:600;color:#F0D9A8;text-align:center}',
       '.daq__story{margin:10px 0 0;padding:9px 10px;border-radius:8px;background:rgba(255,255,255,.04);',
       'border:1px solid rgba(215,197,164,.16);font-size:11px;line-height:1.9;color:rgba(247,241,255,.65);text-align:left}',
       '.daq__price-more span,.daq__price-more b{color:rgba(240,232,255,.45) !important;font-weight:400 !important}',
@@ -144,6 +145,7 @@
             '<div class="daq__price-more"><span>更多档位</span><b>微信问</b></div>' +
           '</div>' +
           '<p class="daq__per">次数可拆分使用：抽牌解读 1 次，传讯每 2 条 1 次</p>' +
+          '<p class="daq__schedule">✦ 小作者每晚 10 点上线，为付费用户充值占卜码，付款后当晚统一到账。</p>' +
           '<p class="daq__story">这个小站是小作者一个人慢慢搭起来的。每一张牌面、每一次回应、每一个你看到的小细节，都是很多个晚上一点点磨出来的。没有团队，也没有谁在背后帮忙，只有她反复想着，怎么让它更像一个真正能接住你的地方。<br>你收到的每一个回答，都不是随便凑出来的。她希望它认真、温柔，也希望它在你需要的时候，刚好说中那一句。<br>所以每一次支持，她都认真记着。谢谢你愿意留在这里 ✦</p>' +
         '</div>' +
 

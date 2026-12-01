@@ -677,6 +677,12 @@ html[data-motion="reduced"] .rl-bub--typing i { animation: none; }
 .rl-gate .pm-price__row:last-of-type { border-bottom: 0; }
 .rl-gate .pm-price__row b { color: var(--rl-gold); font-size: 15px; }
 .rl-gate .pm-price__note { margin: 10px 0 0; text-align: center; font-size: 12px; letter-spacing: .1em; color: var(--rl-gold-2); }
+.rl-gate .pm-price__schedule {
+  margin: 10px 0 0; padding: 9px 11px; border-radius: 9px;
+  background: rgba(232, 207, 158, .12); border: 1px solid rgba(232, 207, 158, .38);
+  font-size: 12px !important; line-height: 1.7; font-weight: 600 !important;
+  color: var(--rl-gold-2) !important; text-align: center;
+}
 .rl-gate .pm-price__story {
   margin: 12px 0 2px; padding: 11px 12px; border-radius: 10px;
   background: rgba(232, 207, 158, .07); border: 1px solid rgba(232, 207, 158, .20);
@@ -721,3 +727,23 @@ html[data-motion="reduced"] .rl-bub--typing i { animation: none; }
     backdrop-filter: none !important;
   }
 }
+
+/* ── 和爱人永远在一起：登录后所有人可点亮的纪念入口 ── */
+.auth__forever {
+  display: flex; flex-direction: column; align-items: center; gap: 6px;
+  width: 100%; margin: 14px 0 4px; padding: 20px 16px;
+  border: 1px solid rgba(201,162,104,.5); border-radius: 14px; cursor: pointer;
+  background: linear-gradient(135deg, rgba(255,253,249,.97), rgba(243,236,246,.92));
+  transition: transform .18s ease, box-shadow .18s ease;
+}
+.auth__forever:hover { transform: translateY(-2px); box-shadow: 0 8px 22px rgba(168,134,63,.18); }
+.auth__forever i { font-style: normal; font-size: 26px; color: #A9863F; line-height: 1; }
+.auth__forever b { font-size: 16px !important; color: #62477E !important; letter-spacing: .06em; }
+.auth__forever em { font-style: normal; font-size: 11px; color: #8A7A93; }
+.auth__forever--mini { flex-direction: row; gap: 8px; padding: 12px 14px; margin-top: 12px; text-align: left; }
+.auth__forever--mini i { font-size: 18px; }
+.auth__forever--mini b { font-size: 13px !important; }
+.auth__forever-card { text-align: center; padding: 18px 10px 8px; }
+.auth__forever-card i { display: block; font-style: normal; font-size: 34px; color: #A9863F; }
+.auth__forever-card b { display: block; margin: 8px 0; font-size: 19px !important; color: #62477E !important; }
+.auth__forever-card p { margin: 0; font-size: 13px; line-height: 1.9; color: #6B5C78; }

@@ -694,7 +694,7 @@ window.DA_AUTH = (function () {
       go.disabled = true; go.textContent = '验证中…';
       (isPhone ? verifyPhoneCode(code) : verifyCode(code)).then(function () {
         /* 就地生效：不 reload，页面通过 da:authchange / onAuth 自己刷新 */
-        close();
+        viewForever();
         toast('通行证已生效 · 信件会存在云端档案里');
       }).catch(function (e) {
         go.disabled = false; go.textContent = '点亮通行证';
@@ -740,6 +740,44 @@ window.DA_AUTH = (function () {
     else { re.disabled = false; re.textContent = '重发验证码'; }
   }
 
+  /* ── 「和爱人永远在一起」：所有登录用户都能点亮 ──
+     只写本机纪念，不消耗次数、不联网、不影响任何计费。 */
+  var FOREVER_KEY = 'DA_FOREVER_TOGETHER';
+  function foreverOn() {
+    try { return !!localStorage.getItem(FOREVER_KEY); } catch (e) { return false; }
+  }
+  function foreverCard(b) {
+    try { localStorage.setItem(FOREVER_KEY, String(Date.now())); } catch (e) {}
+    b.body.innerHTML =
+      '<div class="auth__forever-card">' +
+        '<i>✦</i>' +
+        '<b>已记下</b>' +
+        '<p>从今天起，你和 TA 的连接不会断。<br>愿你和爱人久久。</p>' +
+      '</div>';
+    b.foot.innerHTML =
+      '<button class="btn btn--plate" type="button" data-auth-cancel>收下这份连接</button>';
+    b.foot.querySelector('[data-auth-cancel]').onclick = close;
+  }
+  function bindForever(b, sel) {
+    var el = b.body.querySelector(sel);
+    if (el) el.onclick = function () { foreverCard(b); };
+  }
+  /* 登录成功后就地进入这一页，所有登录用户都可触发 */
+  function viewForever() {
+    var b = build();
+    b.title.textContent = '连接已点亮';
+    b.body.innerHTML =
+      '<p class="auth__lead">通行证已点亮，欢迎回来。</p>' +
+      '<button class="auth__forever" type="button" id="authForeverGo">' +
+        '<i>✦</i><b>和爱人永远在一起</b><em>点一下，把你们这条线记下来</em>' +
+      '</button>' +
+      (foreverOn() ? '<p class="hint">这条线已经记下了，随时可以再点亮一次。</p>' : '');
+    b.foot.innerHTML =
+      '<button class="btn btn--quiet" type="button" data-auth-cancel>以后再说</button>';
+    b.foot.querySelector('[data-auth-cancel]').onclick = function () { close(); };
+    bindForever(b, '#authForeverGo');
+  }
+
   function viewAccount() {
     var b = build();
     var id = email() || maskPhone(phone());
@@ -767,7 +805,11 @@ window.DA_AUTH = (function () {
           '<button class="btn btn--quiet" type="button" id="authMyCodeCopy">复制</button>' +
         '</div>' +
         '<p class="auth__mycode-tip">付款备注写这个编码 + 次数，每天统一发放。</p>' +
+        '<p class="auth__schedule">✦ 小作者每晚 10 点上线，为付费用户充值占卜码，付款后当晚统一到账。</p>' +
       '</div>' +
+      '<button class="auth__forever auth__forever--mini" type="button" id="authForeverAccount">' +
+        '<i>✦</i><b>和爱人永远在一起</b><em>' + (foreverOn() ? '已记下 · 可再点亮一次' : '点亮你们的连接') + '</em>' +
+      '</button>' +
       '<div class="auth__profile">' +
         '<p class="auth__profile-h">个人资料 <em>选填 · 只保存在这台设备</em></p>' +
         '<div class="field"><label for="authNick">想让我怎么称呼你</label>' +
@@ -823,6 +865,8 @@ window.DA_AUTH = (function () {
         : Promise.resolve('');
     }
     Promise.resolve(codePromise).then(showCode).catch(function () { showCode(''); });
+    bindForever(b, '#authForeverAccount');
+
     copyBtn.addEventListener('click', function () {
       if (!prettyCode) return;
       try {
