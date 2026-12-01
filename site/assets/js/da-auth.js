@@ -260,6 +260,26 @@ window.DA_AUTH = (function () {
   function stopTick() { if (cdTimer) { clearInterval(cdTimer); cdTimer = null; } }
   function stopCountdown() { stopTick(); countdown = 0; paintResend(); }
 
+  /* 发送失败后的本地冷却：上游对同一号码/邮箱有「每天 N 条」硬限额，
+     用户一急连点就会把当天额度耗光，之后整天都发不出验证码（表现为「一直发送失败」）。
+     失败也强制等 30 秒再允许点，成功仍走 60 秒的 viewCode 倒计时。 */
+  var SEND_COOL = 30;
+  function coolSend(btn, sec) {
+    if (!btn) return;
+    var left = sec || SEND_COOL;
+    btn.disabled = true;
+    btn.textContent = '请 ' + left + ' 秒后再试';
+    var t = setInterval(function () {
+      left--;
+      if (left <= 0) {
+        clearInterval(t);
+        if (btn && btn.isConnected) { btn.disabled = false; btn.textContent = '获取验证码'; }
+      } else if (btn && btn.isConnected) {
+        btn.textContent = '请 ' + left + ' 秒后再试';
+      }
+    }, 1000);
+  }
+
   function notify() {
     subs.forEach(function (fn) { try { fn(session); } catch (e) {} });
     try { document.dispatchEvent(new CustomEvent('da:authchange', { detail: { signedIn: !!uid() } })); } catch (e) {}
@@ -347,8 +367,11 @@ window.DA_AUTH = (function () {
     if (/invalid|incorrect|mismatch|wrong/i.test(s)) return '验证码不正确，再核对一下';
     if (/未打开|not enabled|disabled|not open/i.test(s)) return '这个站点的该登录方式还没开通，可以先用另一种方式进入';
     if (/502|503|504|proxy_failed|bad gateway|upstream/i.test(s)) return '连接暂时不稳定，已经自动重试，请再点一次获取验证码';
-    if (/network|fetch|Failed to fetch|timeout|abort/i.test(s)) return '网络没连上，检查一下再试';
+    if (/network|fetch|Failed to fetch|timeout|abort|before a response was received/i.test(s))
+      return '网络没连上，检查一下再试（验证码可能已经发出，先等一分钟再看短信）';
     if (/HTTP \d{3}/i.test(s)) return '连接出了点问题，请再试一次';
+    /* 其余没见过的英文/裸错误一律兜底成中文，绝不把原文丢给用户看成「发送失败」 */
+    if (/[A-Za-z]{4}/.test(s)) return '验证码暂时发不出去，等半分钟再试；一直不行就换个号码或邮箱';
     return s || '出了点问题，再试一次';
   }
 
@@ -559,7 +582,7 @@ window.DA_AUTH = (function () {
     });
   }
 
-  function viewLogin(err) {
+  function viewLogin(err, keepMail) {
     var b = build();
     b.title.textContent = '星际通行证';
     b.body.innerHTML =
@@ -582,18 +605,24 @@ window.DA_AUTH = (function () {
       /* 云端发码偶尔要 10 秒左右，别让用户以为卡死又点一次（会被限流） */
       var slow = setTimeout(function () { if (btn.disabled) btn.textContent = '还在发送，请稍候…'; }, 6000);
       sendCode(mail).then(function () { clearTimeout(slow); viewCode(); })
-        .catch(function (e) { clearTimeout(slow); viewLogin(friendly(e.message)); });
+        .catch(function (e) {
+          clearTimeout(slow);
+          /* 保留用户填的邮箱：重建视图清空输入会让人以为没发出去，反复重发耗光当天额度 */
+          viewLogin(friendly(e.message), mail);
+          var again = b.foot.querySelector('#authSend');
+          coolSend(again, SEND_COOL);
+        });
     };
     wireTabs(b);
     var input = b.body.querySelector('#authMail');
     if (input) {
-      input.value = email();
+      input.value = keepMail || email();
       input.focus();
       input.addEventListener('keydown', function (e) { if (e.key === 'Enter') b.foot.querySelector('#authSend').click(); });
     }
   }
 
-  function viewPhone(err) {
+  function viewPhone(err, keepTel) {
     var b = build();
     b.title.textContent = '星际通行证';
     b.body.innerHTML =
@@ -615,12 +644,17 @@ window.DA_AUTH = (function () {
       btn.disabled = true; btn.textContent = '正在发送…';
       var slow = setTimeout(function () { if (btn.disabled) btn.textContent = '还在发送，请稍候…'; }, 6000);
       sendPhoneCode(tel).then(function () { clearTimeout(slow); viewCode(); })
-        .catch(function (e) { clearTimeout(slow); viewPhone(friendly(e.message)); });
+        .catch(function (e) {
+          clearTimeout(slow);
+          viewPhone(friendly(e.message), tel);
+          var again = b.foot.querySelector('#authSendPhone');
+          coolSend(again, SEND_COOL);
+        });
     };
     wireTabs(b);
     var input = b.body.querySelector('#authPhone');
     if (input) {
-      var preset = String(phone()).replace(/\D/g, '');
+      var preset = String(keepTel || phone()).replace(/\D/g, '');
       if (/^1\d{10}$/.test(preset)) input.value = preset;
       input.focus();
       input.addEventListener('input', function () {
@@ -675,7 +709,13 @@ window.DA_AUTH = (function () {
         if (countdown > 0 || re.disabled) return;
         re.disabled = true; re.textContent = '正在重发…';
         resend().then(function () { toast('验证码已重发'); viewCode(); })
-          .catch(function (e) { viewCode(friendly(e.message)); });
+          .catch(function (e) {
+            viewCode(friendly(e.message));
+            /* 重发失败同样冷却：否则倒计时归零后可无限连点，当天额度很快被耗光 */
+            var again = b.body.querySelector('#authResend');
+            if (again) { again.disabled = true; again.textContent = '请 ' + SEND_COOL + ' 秒后再试'; }
+            startCountdown(SEND_COOL);
+          });
       };
     }
     /* 刷新 / 从后台切回来后重发倒计时要接着走，不能让「重发」立刻可点，
