@@ -873,13 +873,29 @@ window.DA_RELAY = (function () {
   }
 
   /* ── 第三幕：对话 ── */
+  /* 每条讯息旁边的小牌签：牌面图 + 名字。牌只决定语气，不写进 TA 的正文。 */
+  function cardChipHTML(card, mini) {
+    if (!card || !card.id) return '';
+    var c = D.byId(card.id) || {};
+    var src = (window.DA_TAROT_IMG && DA_TAROT_IMG[card.id]) || '';
+    var name = (c.cn || '') + (card.rev ? ' · 逆位' : ' · 正位');
+    return '<span class="rl-card' + (mini ? ' rl-card--mini' : '') + '">' +
+      (src ? '<img src="' + esc(src) + '" alt="" loading="lazy" decoding="async">' : '') +
+      '<b>' + esc(name) + '</b>' +
+      '</span>';
+  }
+
   function msgHTML(m, showTime) {
     var time = showTime
       ? '<p class="rl-msg__time">' + esc(fmtTime(m.at)) + '</p>' : '';
+    var isMe = m.role === 'me';
     return time +
-      '<span class="rl-msg rl-msg--' + (m.role === 'me' ? 'me' : 'ta') + '">' +
-      '<span class="rl-msg__ava" aria-hidden="true">' + (m.role === 'me' ? '我' : '✦') + '</span>' +
-      '<span class="rl-msg__bub">' + esc(m.text) + '</span>' +
+      '<span class="rl-msg rl-msg--' + (isMe ? 'me' : 'ta') + '">' +
+      '<span class="rl-msg__ava" aria-hidden="true">' + (isMe ? '我' : '✦') + '</span>' +
+      '<span class="rl-msg__stack">' +
+        cardChipHTML(m.card) +
+        '<span class="rl-msg__bub">' + esc(m.text) + '</span>' +
+      '</span>' +
       '</span>';
   }
 
@@ -921,6 +937,19 @@ window.DA_RELAY = (function () {
     var st = $('#chatState');
     if (st) st.textContent = '信号稳定';
   }
+  /* 等待期间先把牌轻轻浮出来：先感应到牌，再收到那句话。
+     这样每条讯息有可见的「过程」，不会一瞬间整段出现。 */
+  function revealTypingCard(card) {
+    if (!typingEl || !card || !card.id) return;
+    var bub = typingEl.querySelector('.rl-bub--typing');
+    if (!bub || bub.querySelector('.rl-card--mini')) return;
+    bub.classList.add('has-card');
+    bub.insertAdjacentHTML('afterbegin', cardChipHTML(card, true));
+    var listEl = $('#chatList');
+    if (listEl) listEl.scrollTop = listEl.scrollHeight;
+  }
+  /* 一条讯息的完整节奏：9～11.2 秒。太快会让人一眼看出是机器在回。 */
+  function replyPace() { return 9000 + Math.floor(Math.random() * 2200); }
 
   function appendMsg(rec) {
     state.thread = S.threads.get(state.thread.id);
@@ -956,9 +985,13 @@ window.DA_RELAY = (function () {
     showTyping();
 
     var started = Date.now();
+    var pace = replyPace();
     makeReply(text, (state.thread.messages || []).slice(0, -1)).then(function (r) {
-      var wait = Math.max(0, 1100 - (Date.now() - started));
+      var wait = Math.max(700, pace - (Date.now() - started));
+      /* 等到一半时先把牌浮出来，剩下的一半才出文字 */
+      var previewTimer = setTimeout(function () { revealTypingCard(r.card); }, Math.floor(wait * 0.5));
       setTimeout(function () {
+        clearTimeout(previewTimer);
         hideTyping();
         S.threads.append(state.thread.id, {
           role: 'ta', text: r.text, card: r.card
@@ -1015,9 +1048,12 @@ window.DA_RELAY = (function () {
     $('#chatErr').hidden = true;
     showTyping();
     var started = Date.now();
+    var pace = replyPace();
     makeReply(text, (state.thread.messages || []).slice(0, -1)).then(function (r) {
-      var wait = Math.max(0, 900 - (Date.now() - started));
+      var wait = Math.max(700, pace - (Date.now() - started));
+      var previewTimer = setTimeout(function () { revealTypingCard(r.card); }, Math.floor(wait * 0.5));
       setTimeout(function () {
+        clearTimeout(previewTimer);
         hideTyping();
         S.threads.append(state.thread.id, { role: 'ta', text: r.text, card: r.card });
         appendMsg();

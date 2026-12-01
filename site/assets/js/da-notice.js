@@ -233,11 +233,20 @@
   function recoverIfBlank() {
     if (authBusy()) return;          /* 登录中绝不自动刷新 */
     if (!pageLooksBlank()) return;
-    var key = 'DA_BLANK_FIX';
-    var at = 0;
-    try { at = Number(sessionStorage.getItem(key) || 0); } catch (e) {}
-    if (Date.now() - at < 15000) return;      /* 15 秒内已经重载过，别循环 */
-    try { sessionStorage.setItem(key, String(Date.now())); } catch (e) {}
+    /* 按页面分别计数：原来只有 15 秒节流、没有上限，根因没修好时会
+       每 15 秒刷一次，用户看到的就是「一直白屏闪一下又被刷掉」。 */
+    var key = 'DA_BLANK_FIX_' + location.pathname;
+    var st = {};
+    try { st = JSON.parse(sessionStorage.getItem(key) || '{}') || {}; } catch (e) {}
+    if (Date.now() - Number(st.at || 0) < 15000) return;
+    st.n = Number(st.n || 0) + 1;
+    st.at = Date.now();
+    try { sessionStorage.setItem(key, JSON.stringify(st)); } catch (e) {}
+    if (st.n > 2) {
+      /* 两次自动重载还没好，就停下来，别把用户困在重载循环里 */
+      showHeal();
+      return;
+    }
     location.reload();
   }
 
@@ -259,10 +268,17 @@
      用户看到的就是「一点登录页面就强刷、验证码永远收不到」。 */
   function authBusy() {
     try {
+      /* 只有通行证弹窗打开才算登录中。原来把任何 .dialog 都算上，
+         业务弹窗一开，白屏自愈和版本检查就全废了。 */
       var dlg = document.getElementById('authDlg');
       if (dlg && !dlg.hidden) return true;
-      if (sessionStorage.getItem('DA2_PENDING_OTP') || localStorage.getItem('DA2_PENDING_OTP')) return true;
-      if (document.querySelector('.dialog:not([hidden])')) return true;
+      var raw = localStorage.getItem('DA2_PENDING_OTP');
+      if (raw) {
+        var p = JSON.parse(raw);
+        /* 过期挑战要当场清掉，否则用户关掉弹窗后 forever 被判定「登录中」 */
+        if (p && p.verificationId && Date.now() - Number(p.at || 0) < 30 * 60 * 1000) return true;
+        localStorage.removeItem('DA2_PENDING_OTP');
+      }
     } catch (e) {}
     return false;
   }

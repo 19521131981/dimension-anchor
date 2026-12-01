@@ -34,12 +34,16 @@ window.DA_PREMIUM = (function () {
   }
 
   function ready() {
-    var c = client();
-    if (!c) return Promise.reject(err('CLOUD_UNAVAILABLE'));
-    if (window.DA_AUTH && typeof window.DA_AUTH.init === 'function') {
-      return window.DA_AUTH.init().then(function () { return c; });
-    }
-    return Promise.resolve(c);
+    /* 先等 DA_AUTH 就绪再取客户端，避免弱网下自建第二个 SDK 实例，
+       两个实例共用会话键并发刷新 token，一个失败就把共享会话清掉。 */
+    var authP = (window.DA_AUTH && typeof window.DA_AUTH.init === 'function')
+      ? window.DA_AUTH.init().catch(function () { return null; })
+      : Promise.resolve(null);
+    return authP.then(function () {
+      var c = client();
+      if (!c) throw err('CLOUD_UNAVAILABLE');
+      return c;
+    });
   }
 
   function err(code, detail) {

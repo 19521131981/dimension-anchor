@@ -27,6 +27,8 @@ window.DA_AUTH = (function () {
   var cfg = window.DA_CLOUD_CONFIG || {};
   var cloud = null, session = null, pending = null, ready = false, inflight = false, _initP = null;
   var subs = [], countdown = 0, cdTimer = null;
+  /* 序列号：登录成功会提升 seq，让还在飞的旧 getSession 结果不能把新会话盖回去 */
+  var authSeq = 0, listenerBound = false;
   var PENDING_KEY = 'DA2_PENDING_OTP';
   /* 会话快照：SDK 在 token 刷新失败时会清空自己的会话（Safari 上一次网络抖动就可能）。
      这里独立留一份，页面加载时若 SDK 读出未登录但快照仍有效，就写回去恢复。 */
@@ -91,7 +93,16 @@ window.DA_AUTH = (function () {
       var raw = localStorage.getItem(SESSION_BACKUP) || readCookie();
       var b = JSON.parse(raw || 'null');
       if (!b || !b.accessToken || !b.refreshToken) return null;
-      if (b.fails >= 2) return null;
+      /* 原来「失败两次就永久不再恢复」太狠：一次跨境网络抖动就可能连着两次，
+         之后 refresh token 明明还有效也只能重新收验证码。改成 6 小时冷却后重试。 */
+      if (Number(b.fails || 0) >= 2) {
+        if (!b.failedAt || Date.now() - Number(b.failedAt) > 6 * 3600000) {
+          b.fails = 0; delete b.failedAt;
+          var reset = JSON.stringify(b);
+          try { localStorage.setItem(SESSION_BACKUP, reset); } catch (e2) {}
+          writeCookie(reset);
+        } else return null;
+      }
       if (b.savedAt && Date.now() - Number(b.savedAt) > BACKUP_TTL) return null;
       /* Cookie 里读到但 localStorage 没了：补回去，下次 SDK 直接能用 */
       if (!localStorage.getItem(SESSION_BACKUP)) localStorage.setItem(SESSION_BACKUP, raw);
@@ -105,6 +116,7 @@ window.DA_AUTH = (function () {
       var b = JSON.parse(raw || 'null');
       if (!b) return;
       b.fails = Number(b.fails || 0) + 1;
+      b.failedAt = Date.now();
       var s = JSON.stringify(b);
       localStorage.setItem(SESSION_BACKUP, s);
       writeCookie(s);
@@ -121,11 +133,12 @@ window.DA_AUTH = (function () {
       } catch (e) {}
       var b = loadBackup();
       if (!b) return false;
-      /* access token 可能已过期，写一个未来时间让它走 SDK 的正常刷新路径；
-         refresh token 仍有效就能续上。 */
+      /* 必须保留真实 expiresAt。SDK 只在「距过期不足 90 秒」时才刷新 token；
+         原来伪造成 now+120s，反而让已过期的 access token 被当成有效，
+         随后任何 /user/me 返回 401，SDK 直接 SIGNED_OUT —— 用户刚登录就被踢出。 */
       var sess = {
         accessToken: b.accessToken, refreshToken: b.refreshToken,
-        expiresAt: Math.max(Number(b.expiresAt) || 0, Date.now() + 120000),
+        expiresAt: Number(b.expiresAt) || 0,
         user: b.user || {}
       };
       localStorage.setItem(SDK_SESSION_KEY, JSON.stringify(sess));
@@ -256,34 +269,67 @@ window.DA_AUTH = (function () {
   /* 脚本一落地就预热 SDK，别等用户点了才下载 */
   if (!window.WorkBuddyCloud) loadSdk();
 
+  function bindAuthListener(c) {
+    if (listenerBound) return;
+    listenerBound = true;
+    /* 必须在 getSession 之前注册：SDK 会立刻派发一次 INITIAL_SESSION，
+       原来放在 .then() 里，这次事件以及期间的 SIGNED_IN 全被漏掉。 */
+    try {
+      c.auth.onAuthStateChange(function (ev, s) {
+        if (ev === 'SIGNED_OUT') {
+          session = null;
+          markBackupFailed();
+        } else if (s) {
+          authSeq++;                    /* 新会话优先，旧 getSession 不许覆盖 */
+          session = s;
+          saveBackup(s);                /* saveBackup 会把 fails 归零 */
+        }
+        notify();
+      });
+    } catch (e) { listenerBound = false; }
+  }
+
   function init() {
-    if (ready) return Promise.resolve(session);
+    if (ready && session) return Promise.resolve(session);
     if (_initP) return _initP;          /* 并发调用只查一次会话 */
-    var c = client();
-    if (!c) { ready = true; paintChip(); return Promise.resolve(null); }
-    /* SDK 可能在刷新抖动时清掉自己的会话：先从快照恢复再读，避免误登出。 */
-    restoreSdkSession();
-    _initP = c.auth.getSession().then(function (r) {
-      session = (r && r.data) || null;
+
+    /* 关键：SDK 还没落地时不能把 ready 锁死。原来这里直接 ready=true 并
+       返回 null，之后 SDK 加载好了也永远不再读会话——用户明明登录过却显示未登录。 */
+    _initP = whenReady().then(function () {
+      var c = client();
+      if (!c) {
+        /* 真的没接通也允许下次重试，不再一次性判死刑 */
+        ready = false;
+        _initP = null;
+        paintChip();
+        return null;
+      }
+      var seq = authSeq;
       ready = true;
-      /* 瞬时读不到会话（网络抖动 / SDK 还没刷新完）不能把快照擦掉，
-         否则下一次打开就真的要重新收验证码了。只有显式退出才清快照。 */
-      if (session) saveBackup(session);
-      try {
-        c.auth.onAuthStateChange(function (ev, s) {
-          if (ev === 'SIGNED_OUT') {
-            /* SDK 因刷新失败自动登出：清内存态，记一次失败；
-               第一次仍保留快照供下次恢复，连续两次则不再硬恢复。 */
-            session = null;
-            markBackupFailed();
-          } else if (s) { session = s; saveBackup(s); }
-          notify();
-        });
-      } catch (e) {}
+      /* SDK 可能在刷新抖动时清掉自己的会话：先从快照恢复再读，避免误登出。 */
+      restoreSdkSession();
+      bindAuthListener(c);
+      return c.auth.getSession().then(function (r) {
+        var s = (r && r.data) || null;
+        /* 若期间已经完成登录（seq 变了），这次读到的旧结果直接丢弃 */
+        if (seq !== authSeq) return session;
+        session = s;
+        if (session) saveBackup(session);
+        /* 瞬时读不到会话（网络抖动 / SDK 还没刷新完）不能把快照擦掉，
+           否则下一次打开就真的要重新收验证码了。只有显式退出才清快照。 */
+        paintChip();
+        notify();
+        return session;
+      }).catch(function () {
+        paintChip();
+        return session;
+      });
+    }).catch(function () {
+      ready = false;
+      _initP = null;
       paintChip();
-      notify();
-      return session;
-    }).catch(function () { ready = true; paintChip(); return null; });
+      return null;
+    });
     return _initP;
   }
 
@@ -436,6 +482,7 @@ window.DA_AUTH = (function () {
         e.expired = /过期|expired|expire/i.test(e.message);
         throw e;
       }
+      authSeq++;                      /* 让在途的 getSession 结果失效 */
       session = (r && r.data) || null;
       saveBackup(session);
       savePending(null);
@@ -457,6 +504,7 @@ window.DA_AUTH = (function () {
     var c = client();
     if (!c) return Promise.resolve();
     return c.auth.signOut().then(function () {
+      authSeq++;
       session = null; saveBackup(null); savePending(null); stopCountdown(); notify();
     }).catch(function (e) { throw new Error(e.message || '退出失败'); });
   }
@@ -726,9 +774,14 @@ window.DA_AUTH = (function () {
     copyBtn.disabled = true;
     var codePromise;
     if (window.DA_USERCODE && DA_USERCODE.ensureCode) codePromise = DA_USERCODE.ensureCode();
-    else if (client && client) {
-      codePromise = client.rpc ? client.rpc('da_my_code').then(function (r) { return r && r.data || ''; }) : Promise.resolve('');
-    } else codePromise = Promise.resolve('');
+    else {
+      /* client 是函数，原来写成 `client && client` 永远为真，而导出的对象没有 rpc：
+         用户中心因此永远显示「暂时取不到」。改成真正取客户端并走 database.rpc。 */
+      var cc = (typeof client === 'function') ? client() : null;
+      codePromise = (cc && cc.database && cc.database.rpc)
+        ? cc.database.rpc('da_my_code').then(function (r) { return r && r.data || ''; })
+        : Promise.resolve('');
+    }
     Promise.resolve(codePromise).then(showCode).catch(function () { showCode(''); });
     copyBtn.addEventListener('click', function () {
       if (!prettyCode) return;

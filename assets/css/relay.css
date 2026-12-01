@@ -304,6 +304,48 @@ button { font: inherit; color: inherit; background: none; border: 0; cursor: poi
   50%      { opacity: 1;  transform: translateY(-3px); }
 }
 
+/* ── 每条讯息旁的小牌签 ──
+   牌是可见的过程，但 TA 的正文里不会提到它。 */
+.rl-msg__stack {
+  display: flex; flex-direction: column; align-items: flex-start;
+  gap: 6px; max-width: 76%;
+}
+.rl-msg--me .rl-msg__stack { align-items: flex-end; }
+.rl-msg__stack .rl-msg__bub { max-width: 100%; }
+.rl-card {
+  display: inline-flex; align-items: center; gap: 7px;
+  padding: 4px 10px 4px 5px;
+  border-radius: 999px;
+  color: rgba(244, 230, 255, .9);
+  background: rgba(46, 32, 76, .82);
+  border: 1px solid rgba(206, 184, 240, .3);
+  box-shadow: 0 8px 20px -14px rgba(0, 0, 0, .9);
+  animation: rlCardIn .6s var(--ease) both;
+}
+.rl-card img {
+  width: 21px; height: 29px; object-fit: cover;
+  border-radius: 3px; flex: 0 0 auto;
+  box-shadow: 0 2px 7px rgba(0, 0, 0, .45);
+}
+.rl-card b {
+  font-size: 10px; font-weight: 500; letter-spacing: .09em;
+  white-space: nowrap;
+}
+.rl-card--mini { padding: 3px 8px 3px 4px; }
+.rl-card--mini img { width: 18px; height: 25px; }
+.rl-card--mini b { font-size: 9px; }
+@keyframes rlCardIn {
+  from { opacity: 0; transform: translateY(5px) scale(.96); }
+  to   { opacity: 1; transform: none; }
+}
+.rl-bub--typing.has-card { gap: 9px; }
+html[data-motion="reduced"] .rl-card { animation: none; }
+
+@media (max-width: 620px) {
+  .rl-msg__stack { max-width: 82%; }
+  .rl-card b { font-size: 9px; }
+}
+
 /* 判断按钮组 */
 .rl-judge__acts {
   display: flex; flex-wrap: wrap; justify-content: center;

@@ -43,15 +43,21 @@ window.DA_USERCODE = (function () {
   }
 
   function ready() {
-    var c = client();
-    if (!c) return Promise.reject(fail('CLOUD_UNAVAILABLE'));
-    if (window.DA_PREMIUM && typeof window.DA_PREMIUM.ready === 'function') {
-      return window.DA_PREMIUM.ready().then(function () { return c; });
-    }
-    if (window.DA_AUTH && typeof window.DA_AUTH.init === 'function') {
-      return window.DA_AUTH.init().then(function () { return c; });
-    }
-    return Promise.resolve(c);
+    /* 先等 DA_AUTH 把 SDK 和唯一客户端准备好，再取 client。
+       原来先 client()：SDK 还没落地时会走 fallback 自建第二个实例，
+       两个 SessionManager 共用同一 localStorage 会话键并发刷新，
+       一个成功一个 invalid_grant，失败那个会清掉会话把用户踢下线。 */
+    var authP = (window.DA_AUTH && typeof window.DA_AUTH.init === 'function')
+      ? window.DA_AUTH.init().catch(function () { return null; })
+      : Promise.resolve(null);
+    return authP.then(function () {
+      var c = client();
+      if (!c) throw fail('CLOUD_UNAVAILABLE');
+      if (window.DA_PREMIUM && typeof window.DA_PREMIUM.ready === 'function') {
+        return window.DA_PREMIUM.ready().then(function () { return c; });
+      }
+      return c;
+    });
   }
 
   function rpc(name, args) {
