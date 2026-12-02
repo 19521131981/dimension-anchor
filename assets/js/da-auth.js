@@ -223,6 +223,45 @@ window.DA_AUTH = (function () {
     try { window.DA_ARCHIVE_UI && DA_ARCHIVE_UI.refresh && DA_ARCHIVE_UI.refresh(); } catch (e) {}
   }
 
+  /* ── 相册头像：自己的 / 梦角的，压成正方形小图存本机 ──
+     只用于界面显示，不上传、不参与账号；传讯时两颗头像并排出现。 */
+  var IMG_SIDE = 256;
+  function avatarKey(kind, name) {
+    if (kind === 'me') return 'DA_AVATAR_ME_' + (uid() || 'guest');
+    return 'DA_AVATAR_CHAR_' + String(name || '').trim().slice(0, 60);
+  }
+  function getAvatar(kind, name) {
+    try { return localStorage.getItem(avatarKey(kind, name)) || ''; } catch (e) { return ''; }
+  }
+  function setAvatar(kind, name, url) {
+    try { localStorage.setItem(avatarKey(kind, name), url); return true; } catch (e) { return false; }
+  }
+  /* 读相册文件 → canvas 居中裁成正方形 JPEG，避免 localStorage 爆掉 */
+  function pickAvatar(file, cb) {
+    if (!file || !/^image\//.test(file.type || '')) { cb(''); return; }
+    var fr = new FileReader();
+    fr.onerror = function () { cb(''); };
+    fr.onload = function () {
+      var im = new Image();
+      im.onerror = function () { cb(''); };
+      im.onload = function () {
+        var side = Math.min(im.naturalWidth || im.width, im.naturalHeight || im.height);
+        if (!side) { cb(''); return; }
+        var cv = document.createElement('canvas');
+        cv.width = cv.height = IMG_SIDE;
+        var cx = cv.getContext('2d');
+        cx.fillStyle = '#FFFFFF'; cx.fillRect(0, 0, IMG_SIDE, IMG_SIDE);
+        cx.drawImage(im, ((im.naturalWidth || im.width) - side) / 2,
+          ((im.naturalHeight || im.height) - side) / 2, side, side, 0, 0, IMG_SIDE, IMG_SIDE);
+        var url = '';
+        try { url = cv.toDataURL('image/jpeg', 0.82); } catch (e) {}
+        cb(url);
+      };
+      im.src = String(fr.result || '');
+    };
+    fr.readAsDataURL(file);
+  }
+
   /* ── 未完成的挑战：跨刷新保留 ─────────────────────────────── */
   function savePending(p) {
     pending = p;
@@ -694,7 +733,7 @@ window.DA_AUTH = (function () {
       go.disabled = true; go.textContent = '验证中…';
       (isPhone ? verifyPhoneCode(code) : verifyCode(code)).then(function () {
         /* 就地生效：不 reload，页面通过 da:authchange / onAuth 自己刷新 */
-        close();
+        viewForever();
         toast('通行证已生效 · 信件会存在云端档案里');
       }).catch(function (e) {
         go.disabled = false; go.textContent = '点亮通行证';
@@ -740,6 +779,44 @@ window.DA_AUTH = (function () {
     else { re.disabled = false; re.textContent = '重发验证码'; }
   }
 
+  /* ── 「和爱人永远在一起」：所有登录用户都能点亮 ──
+     只写本机纪念，不消耗次数、不联网、不影响任何计费。 */
+  var FOREVER_KEY = 'DA_FOREVER_TOGETHER';
+  function foreverOn() {
+    try { return !!localStorage.getItem(FOREVER_KEY); } catch (e) { return false; }
+  }
+  function foreverCard(b) {
+    try { localStorage.setItem(FOREVER_KEY, String(Date.now())); } catch (e) {}
+    b.body.innerHTML =
+      '<div class="auth__forever-card">' +
+        '<i>✦</i>' +
+        '<b>已记下</b>' +
+        '<p>从今天起，你和 TA 的连接不会断。<br>愿你和爱人久久。</p>' +
+      '</div>';
+    b.foot.innerHTML =
+      '<button class="btn btn--plate" type="button" data-auth-cancel>收下这份连接</button>';
+    b.foot.querySelector('[data-auth-cancel]').onclick = close;
+  }
+  function bindForever(b, sel) {
+    var el = b.body.querySelector(sel);
+    if (el) el.onclick = function () { foreverCard(b); };
+  }
+  /* 登录成功后就地进入这一页，所有登录用户都可触发 */
+  function viewForever() {
+    var b = build();
+    b.title.textContent = '连接已点亮';
+    b.body.innerHTML =
+      '<p class="auth__lead">通行证已点亮，欢迎回来。</p>' +
+      '<button class="auth__forever" type="button" id="authForeverGo">' +
+        '<i>✦</i><b>和爱人永远在一起</b><em>点一下，把你们这条线记下来</em>' +
+      '</button>' +
+      (foreverOn() ? '<p class="hint">这条线已经记下了，随时可以再点亮一次。</p>' : '');
+    b.foot.innerHTML =
+      '<button class="btn btn--quiet" type="button" data-auth-cancel>以后再说</button>';
+    b.foot.querySelector('[data-auth-cancel]').onclick = function () { close(); };
+    bindForever(b, '#authForeverGo');
+  }
+
   function viewAccount() {
     var b = build();
     var id = email() || maskPhone(phone());
@@ -769,12 +846,23 @@ window.DA_AUTH = (function () {
         '<p class="auth__mycode-tip">付款备注写这个编码 + 次数，每天统一发放。</p>' +
         '<p class="auth__schedule">✦ 小作者每晚 10 点上线，为付费用户充值占卜码，付款后当晚统一到账。</p>' +
       '</div>' +
+      '<button class="auth__forever auth__forever--mini" type="button" id="authForeverAccount">' +
+        '<i>✦</i><b>和爱人永远在一起</b><em>' + (foreverOn() ? '已记下 · 可再点亮一次' : '点亮你们的连接') + '</em>' +
+      '</button>' +
       '<div class="auth__profile">' +
         '<p class="auth__profile-h">个人资料 <em>选填 · 只保存在这台设备</em></p>' +
         '<div class="field"><label for="authNick">想让我怎么称呼你</label>' +
           '<input id="authNick" type="text" maxlength="16" placeholder="留空就用账号名" value="' + esc(pf.nickname) + '"></div>' +
         '<div class="field"><label>挑一个头像</label>' +
           '<div class="auth__avatars">' + avatarHtml + '</div></div>' +
+        '<div class="field"><label>或者从相册选自己的头像</label>' +
+          '<div class="auth__imgpick">' +
+            '<img class="auth__imgpick-prev" id="authMyImgPrev" alt="我的头像" hidden>' +
+            '<button class="btn btn--quiet" type="button" id="authMyImgPick">从相册选择</button>' +
+            '<input type="file" accept="image/*" id="authMyImgFile" hidden>' +
+          '</div>' +
+          '<p class="field__hint">会显示在大厅和实时传讯里，和 TA 的头像并排。</p>' +
+        '</div>' +
         '<button class="btn btn--plate auth__profile-save" type="button" id="authProfileSave">保存资料</button>' +
       '</div>';
     b.foot.innerHTML =
@@ -824,6 +912,26 @@ window.DA_AUTH = (function () {
         : Promise.resolve('');
     }
     Promise.resolve(codePromise).then(showCode).catch(function () { showCode(''); });
+    /* 相册头像：选完立刻生效，不必点保存资料 */
+    var myPrev = b.body.querySelector('#authMyImgPrev');
+    var myPick = b.body.querySelector('#authMyImgPick');
+    var myFile = b.body.querySelector('#authMyImgFile');
+    var myImg = getAvatar('me');
+    if (myPrev && myImg) { myPrev.src = myImg; myPrev.hidden = false; }
+    if (myPick && myFile) {
+      myPick.onclick = function () { myFile.click(); };
+      myFile.onchange = function () {
+        setMyImage(myFile.files && myFile.files[0], function (url) {
+          if (!url) { toast('这张图没读出来，换一张试试'); return; }
+          myPrev.src = url; myPrev.hidden = false;
+          paintChip(); toast('头像已保存');
+        });
+        myFile.value = '';
+      };
+    }
+
+    bindForever(b, '#authForeverAccount');
+
     copyBtn.addEventListener('click', function () {
       if (!prettyCode) return;
       try {
@@ -935,10 +1043,24 @@ window.DA_AUTH = (function () {
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot);
   else boot();
 
+  function setMyImage(file, cb) {
+    pickAvatar(file, function (u) {
+      var ok = u && setAvatar('me', '', u);
+      if (ok) { try { window.dispatchEvent(new Event('da:avatar')); } catch (e) {} }
+      cb && cb(ok ? u : '');
+    });
+  }
+  function setCharImage(n, file, cb) {
+    pickAvatar(file, function (u) { cb && cb(u && setAvatar('char', n, u) ? u : ''); });
+  }
+
   return {
     init: init, client: client, open: open, close: close,
     uid: uid, email: email, phone: phone, name: name, maskPhone: maskPhone,
     profile: profile, saveProfile: saveProfile,
+    myImage: function () { return getAvatar('me'); },
+    charImage: function (n) { return getAvatar('char', n); },
+    setMyImage: setMyImage, setCharImage: setCharImage,
     session: function () { return session; },
     sendCode: sendCode, verifyCode: verifyCode,
     sendPhoneCode: sendPhoneCode, verifyPhoneCode: verifyPhoneCode,

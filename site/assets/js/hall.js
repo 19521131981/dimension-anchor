@@ -216,8 +216,24 @@
       btn.setAttribute('aria-label', label);
       btn.classList.toggle('is-in', on);
       if (dot) dot.hidden = !on;
-      /* 选填头像：把用户挑的符号画进头像中心，没挑就保留原图 */
-      var av = on && auth.profile ? (auth.profile().avatar || '') : '';
+      /* 相册头像优先；没传图才用选填符号，二者都没有就保留原图 */
+      var photoUrl = on && auth.myImage ? auth.myImage() : '';
+      var photo = btn.querySelector('.avatar__photo');
+      if (photoUrl) {
+        if (!photo) {
+          photo = document.createElement('img');
+          photo.className = 'avatar__photo';
+          photo.setAttribute('aria-hidden', 'true');
+          photo.alt = '';
+          btn.appendChild(photo);
+        }
+        photo.src = photoUrl;
+        btn.classList.add('has-photo');
+      } else {
+        if (photo) photo.remove();
+        btn.classList.remove('has-photo');
+      }
+      var av = on && auth.profile && !photoUrl ? (auth.profile().avatar || '') : '';
       var glyph = btn.querySelector('.avatar__glyph');
       var MAP = { moon: '☾', star: '✦', gem: '◇', rose: '❀', sun: '☀' };
       if (MAP[av]) {
@@ -245,6 +261,7 @@
       if (DA_AUTH.onChange) DA_AUTH.onChange(paint);
       if (DA_AUTH.init) { try { DA_AUTH.init().then(paint); } catch (e) { paint(); } }
     }
+    window.addEventListener('da:avatar', paint);
     paint();
   }
 

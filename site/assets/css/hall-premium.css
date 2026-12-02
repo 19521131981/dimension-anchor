@@ -563,3 +563,29 @@ html[data-motion="reduced"] .plate { animation: none !important; }
             mask-image: none !important;
   }
 }
+
+
+/* ══ 稳定性修复：首页只留一层月亮呼吸，底色不再自己变色 ══
+   之前底图 46s 色相漂移与月盘 8/11/17/23/31s 光效互不同步，
+   看起来像两版 UI 轮流闪；这里统一节奏并关掉多余的合成层。 */
+.plate__art { animation: artIn 1.6s var(--ease) both !important; }
+.plate__light {
+  animation: none !important;
+  opacity: .34 !important;
+}
+.mx-moon--cool,
+.mx-moon--drift { display: none !important; }
+.mx-moon {
+  animation: mxBreathCalm 24s ease-in-out infinite !important;
+}
+@keyframes mxBreathCalm {
+  0%, 100% { opacity: .085; transform: translate(-50%, -50%) scale(1); }
+  50%      { opacity: .11;  transform: translate(-50%, -50%) scale(1.004); }
+}
+.mg__glow,
+.mg__core { animation: moonGlowCalm 24s ease-in-out infinite !important; }
+@keyframes moonGlowCalm {
+  0%, 100% { opacity: .88; }
+  50%      { opacity: .94; }
+}
+.mg__core { transform: scale(1) !important; }

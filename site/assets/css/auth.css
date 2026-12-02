@@ -157,3 +157,11 @@
 .auth__forever-card i { display: block; font-style: normal; font-size: 34px; color: #A9863F; }
 .auth__forever-card b { display: block; margin: 8px 0; font-size: 19px !important; color: #62477E !important; }
 .auth__forever-card p { margin: 0; font-size: 13px; line-height: 1.9; color: #6B5C78; }
+
+/* ── 用户中心：从相册选自己的头像 ── */
+.auth__imgpick { display: flex; align-items: center; gap: 12px; }
+.auth__imgpick-prev {
+  width: 52px; height: 52px; border-radius: 50%; object-fit: cover;
+  border: 2px solid var(--pm-gold-line, rgba(201,162,104,.5));
+  box-shadow: 0 3px 12px rgba(90,60,30,.16);
+}

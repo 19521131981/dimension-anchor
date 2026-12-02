@@ -885,13 +885,29 @@ window.DA_RELAY = (function () {
       '</span>';
   }
 
+  /* 情侣头像：自己与梦角各自从相册选的图，按梦角名匹配 */
+  function avaSrc(isMe) {
+    try {
+      if (!window.DA_AUTH) return '';
+      return isMe ? DA_AUTH.myImage() : DA_AUTH.charImage(state.name);
+    } catch (e) { return ''; }
+  }
+  function avaHTML(isMe) {
+    var src = avaSrc(isMe);
+    if (src) {
+      return '<span class="rl-msg__ava rl-msg__ava--img" aria-hidden="true">' +
+        '<img src="' + String(src).replace(/"/g, '&quot;') + '" alt=""></span>';
+    }
+    return '<span class="rl-msg__ava" aria-hidden="true">' + (isMe ? '我' : '✦') + '</span>';
+  }
+
   function msgHTML(m, showTime) {
     var time = showTime
       ? '<p class="rl-msg__time">' + esc(fmtTime(m.at)) + '</p>' : '';
     var isMe = m.role === 'me';
     return time +
       '<span class="rl-msg rl-msg--' + (isMe ? 'me' : 'ta') + '">' +
-      '<span class="rl-msg__ava" aria-hidden="true">' + (isMe ? '我' : '✦') + '</span>' +
+      avaHTML(isMe) +
       '<span class="rl-msg__stack">' +
         cardChipHTML(m.card) +
         '<span class="rl-msg__bub">' + esc(m.text) + '</span>' +
@@ -924,7 +940,7 @@ window.DA_RELAY = (function () {
     var div = document.createElement('span');
     div.className = 'rl-msg rl-msg--ta';
     div.innerHTML =
-      '<span class="rl-msg__ava" aria-hidden="true">✦</span>' +
+      avaHTML(false) +
       '<span class="rl-msg__bub rl-bub--typing"><i></i><i></i><i></i></span>';
     listEl.appendChild(div);
     typingEl = div;
@@ -1081,6 +1097,22 @@ window.DA_RELAY = (function () {
   function openChat() {
     setPhase('chat');
     $('#chatName').textContent = state.name || '未确认的信号';
+    /* 头部也把两颗头像并排亮出来 */
+    (function () {
+      var ta = avaSrc(false), me = avaSrc(true);
+      var taEl = $('#chatAva'), meEl = $('#chatAvaMe');
+      if (taEl) {
+        taEl.classList.toggle('rl-chat__ava--img', !!ta);
+        taEl.innerHTML = ta ? '<img src="' + String(ta).replace(/"/g, '&quot;') + '" alt="">' : '✦';
+      }
+      if (meEl) {
+        meEl.hidden = !me;
+        if (me) {
+          meEl.classList.add('rl-chat__ava--img');
+          meEl.innerHTML = '<img src="' + String(me).replace(/"/g, '&quot;') + '" alt="">';
+        } else meEl.textContent = '我';
+      }
+    })();
     $('#chatErr').hidden = true;
     renderChat();
     setTimeout(function () { $('#chatInput').focus(); }, 120);

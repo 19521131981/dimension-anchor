@@ -1909,3 +1909,11 @@ body[data-mode="relay"] .rd-top__back span { letter-spacing: .18em; }
 @media (max-width: 900px) {
   .slot__no { font-size: 8px; padding: 1px 4px; max-width: 128%; }
 }
+
+/* ── 连接梦角：从相册选 TA 的头像 ── */
+.rd-avatar-pick { display: flex; align-items: center; gap: 12px; }
+.rd-avatar-pick__prev {
+  width: 56px; height: 56px; border-radius: 50%; object-fit: cover;
+  border: 2px solid rgba(216,198,162,.55);
+  box-shadow: 0 3px 14px rgba(18,8,40,.5);
+}

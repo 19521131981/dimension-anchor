@@ -316,6 +316,16 @@
       '</div>',
 
       '<div class="field">',
+      '<span class="field__label">TA 的头像（选填）</span>',
+      '<div class="rd-avatar-pick">' +
+        '<img class="rd-avatar-pick__prev" id="kAvatarPrev" alt="TA 的头像" hidden>' +
+        '<button class="btn btn--ghost" type="button" id="kAvatarPick">从相册选择</button>' +
+        '<input type="file" accept="image/*" id="kAvatarFile" hidden>' +
+      '</div>',
+      '<p class="field__hint">只保存在这台设备；实时传讯时就是 TA 的头像。</p>',
+      '</div>',
+
+      '<div class="field">',
       '<label class="field__label" for="kWork">' + (isOC ? 'TA 的世界（选填）' : '作品名称（选填）') + '</label>',
       '<input type="text" id="kWork" placeholder="' + (isOC ? 'TA 活在哪个世界、什么时代？' : '来自哪本书、哪部剧、哪段真实生活') + '">',
       '</div>',
@@ -359,6 +369,30 @@
       });
     });
     var getStage = bindStageChips(view, 'kStage');
+
+    /* 梦角头像：按角色名存本机，选完立刻预览；传讯页按同一名字读取 */
+    var kPrev = $('#kAvatarPrev'), kPick = $('#kAvatarPick'), kFile = $('#kAvatarFile');
+    function showCharImg() {
+      if (!kPrev || !window.DA_AUTH || !DA_AUTH.charImage) return;
+      var u = DA_AUTH.charImage(($('#kName') || {}).value ? $('#kName').value.trim() : '');
+      if (u) { kPrev.src = u; kPrev.hidden = false; }
+      else { kPrev.hidden = true; }
+    }
+    if (kPick && kFile) {
+      kPick.onclick = function () { kFile.click(); };
+      kFile.onchange = function () {
+        var nm = ($('#kName').value || '').trim() || '未命名的对象';
+        if (!window.DA_AUTH || !DA_AUTH.setCharImage) return;
+        DA_AUTH.setCharImage(nm, kFile.files && kFile.files[0], function (u) {
+          if (!u) { toast('这张图没读出来，换一张试试'); return; }
+          kPrev.src = u; kPrev.hidden = false;
+          toast('TA 的头像已保存');
+        });
+        kFile.value = '';
+      };
+    }
+    if ($('#kName')) $('#kName').addEventListener('input', showCharImg);
+    showCharImg();
 
     function build() {
       var name = $('#kName').value.trim();

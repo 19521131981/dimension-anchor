@@ -196,21 +196,17 @@
     bar.querySelector('#daUpdBtn').addEventListener('click', function () { hardReload(v); });
   }
 
-  /* auto=true 用于页面刚打开时：发现新版直接重载，用户不用点。
-     auto=false 用于停留期间的定时检查：只提示，避免打断正在进行的对话。 */
-  function checkVer(auto) {
+  /* 发现新版只浮一条提示，由用户点「更新」再换到新文档；
+     绝不自动重载——登录/输入验证码/传讯时被刷掉过太多次。 */
+  function checkVer() {
     if (document.hidden || authBusy()) return;
-    /* 不再「发现新版就强刷」。用户正在登录/输入验证码时重载会直接毁掉流程；
-       统一只浮一条提示，由用户点「更新」再换到新文档。 */
-    auto = false;
     remoteVersion().then(function (v) {
       if (!v) return;
       var stored = getStore(VER_KEY);
       if (!stored) { setStore(VER_KEY, v); return; }   /* 首次访问，记住即可 */
       if (stored === v) return;                        /* 已经是最新 */
       setStore(VER_KEY, v);
-      if (auto) hardReload(v);
-      else showUpdateBar(v);
+      showUpdateBar(v);
     });
   }
 
