@@ -4054,9 +4054,88 @@ select:focus-visible,
 .auth__forever-card i { display: block; font-style: normal; font-size: 34px; color: #A9863F; }
 .auth__forever-card b { display: block; margin: 8px 0; font-size: 19px !important; color: #62477E !important; }
 .auth__forever-card p { margin: 0; font-size: 13px; line-height: 1.9; color: #6B5C78; }
+.nav__auth {
+  display: inline-flex; align-items: center; gap: 7px;
+  height: 34px; min-height: 34px; padding: 0 16px 0 24px;
+  background: url("../media/post/chip-pill.webp") center / 100% 100% no-repeat;
+  border: none; border-radius: 999px; box-shadow: none;
+  color: rgba(206, 198, 232, .78);
+  font-size: 12px; letter-spacing: .12em; cursor: pointer;
+  transition: color .28s ease, filter .28s ease;
+}
+.nav__auth:hover { color: #F2ECFA; filter: brightness(1.12); }
+.nav__auth .dot {
+  width: 5px; height: 5px; border-radius: 50%; flex: none;
+  background: #A9B2CB; box-shadow: 0 0 8px rgba(169, 178, 203, .6);
+}
+.nav__auth.is-in { color: #D8C6A2; }
+.nav__auth.is-in .dot { background: #D8C6A2; box-shadow: 0 0 9px rgba(216, 198, 162, .85); }
+.avatar { overflow: visible !important; }
+.avatar__photo {
+  position: absolute; inset: 0; width: 100%; height: 100%;
+  object-fit: cover; border-radius: 50%; display: block;
+  z-index: 2;
+}
+.avatar__label {
+  position: absolute; left: 50%; top: calc(100% + 5px);
+  transform: translateX(-50%);
+  font-size: 9.5px; line-height: 1; letter-spacing: .1em;
+  white-space: nowrap; pointer-events: none;
+  color: rgba(240, 232, 255, .62);
+  text-shadow: 0 1px 4px rgba(8, 4, 18, .72);
+  z-index: 3;
+}
 .auth__imgpick { display: flex; align-items: center; gap: 12px; }
 .auth__imgpick-prev {
   width: 52px; height: 52px; border-radius: 50%; object-fit: cover;
   border: 2px solid var(--pm-gold-line, rgba(201,162,104,.5));
   box-shadow: 0 3px 12px rgba(90,60,30,.16);
+}
+.auth__mycode {
+  margin: 4px 0 14px; padding: 14px 15px;
+  border: 1px solid var(--pm-gold-line); border-radius: 12px;
+  background: linear-gradient(168deg, #FFFDF9, #F6EFF9);
+}
+.auth__mycode-h {
+  margin: 0 0 8px; font-size: 13px !important; font-weight: 600 !important;
+  letter-spacing: .06em; color: var(--pm-gold) !important;
+}
+.auth__mycode-row { display: flex; align-items: center; gap: 10px; }
+.auth__mycode-row b {
+  flex: 1; min-width: 0; font-size: 20px !important; letter-spacing: .14em;
+  color: var(--pm-ink-strong) !important; word-break: break-all;
+}
+.auth__mycode-row .btn {
+  flex: 0 0 auto; min-height: 36px; padding: 0 14px; font-size: 13px !important;
+}
+.auth__mycode-tip {
+  margin: 8px 0 0; font-size: 12px !important; line-height: 1.7;
+  color: #7A6A8C !important;
+}
+.auth__schedule {
+  margin: 8px 0 0; padding: 8px 10px; border-radius: 8px;
+  background: rgba(201, 162, 104, .12);
+  border: 1px dashed rgba(201, 162, 104, .45);
+  font-size: 12px !important; line-height: 1.7; font-weight: 600 !important;
+  color: #8A6733 !important;
+}
+.auth-dlg .dialog__box {
+  width: min(430px, 100%) !important;
+  max-height: 86svh !important;
+  overflow-y: auto !important;
+}
+.auth-dlg #authBody {
+  max-height: none !important;
+  overflow: visible !important;
+}
+@media (max-width: 560px) {
+  .auth-dlg { padding: 12px; }
+  .auth-dlg .dialog__box {
+    width: 100% !important;
+    max-height: 90svh !important;
+    padding: 22px 18px 18px;
+    border-radius: 16px;
+  }
+  .auth-dlg .dialog__title { font-size: 22px !important; }
+  .auth__mycode-row b { font-size: 18px !important; }
 }

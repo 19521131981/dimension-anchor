@@ -1095,12 +1095,15 @@ window.DA_AUTH = (function () {
      用 JS 插入而不改各页 HTML：两页共用一份逻辑，桌面/手机布局都不受影响。 */
   function labelAvatar() {
     var btn = document.getElementById('avatarBtn');
-    if (!btn || btn.parentNode.querySelector('.avatar__label')) return;
+    if (!btn || btn.querySelector('.avatar__label')) return;
     var wrap = document.createElement('span');
     wrap.className = 'avatar__label';
     wrap.textContent = '用户中心';
     wrap.setAttribute('aria-hidden', 'true');
-    btn.parentNode.insertBefore(wrap, btn.nextSibling);
+    /* 放在按钮内部、绝对定位在头像下方。
+       原来插到 header 里当一个独立格子，桌面端的 grid 布局会把它挤到别处，
+       手机端又刚好能挤下来——两端看起来就不是同一个界面。 */
+    btn.appendChild(wrap);
   }
 
   /* 每个页面落地就恢复一次会话：原来只有大厅/传讯/付费组件会调 init，
