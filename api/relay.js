@@ -60,17 +60,25 @@ module.exports = async function (req, res) {
     const opt = {
       temperature: Math.min(1.2, Number(ctx.temperature) || 0.95),
       maxTokens: Math.min(900, Number(ctx.maxTokens) || 300),
-      json: false    /* 传讯只要一句话，不开 json_object——长提示词下它会吐空格 */
+      /* 长提示词下强制 json_object 容易吐空格；结构化由前端解析。 */
+      json: false
     };
 
     /* 模型偶尔会回空或回不出 text。先原样重试一次——
        用户要的是 TA 说一句话，不是一个错误提示。重试仍失败才如实返回错误。 */
     let r = null, text = '';
+    /* raw=1：前端自己解析结构化结果（一轮多条 + 牌意状态）。
+       服务端不能先拆成 {text}，否则 messages 数组会被整段当成一句话。 */
+    const raw = ctx.raw === true || ctx.raw === 1;
     for (let attempt = 0; attempt < 2; attempt++) {
       r = await call(messages, opt);
-      const j = CORE.parseJSON(r.text);
-      text = String((j && j.text) || (j && j.content) || '').trim();
-      if (!text) text = String(r.text || '').trim();
+      if (raw) {
+        text = String(r.text || '').trim();
+      } else {
+        const j = CORE.parseJSON(r.text);
+        text = String((j && j.text) || (j && j.content) || '').trim();
+        if (!text) text = String(r.text || '').trim();
+      }
       if (text) break;
     }
     if (!text) { res.status(200).json({ ok: false, error: '传讯没有返回内容', model: r && r.model }); return; }

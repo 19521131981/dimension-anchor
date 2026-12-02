@@ -304,6 +304,21 @@ button { font: inherit; color: inherit; background: none; border: 0; cursor: poi
   50%      { opacity: 1;  transform: translateY(-3px); }
 }
 
+/* 拍一拍：牌意偏试探时出现的一句轻提示，不算一条正式消息 */
+.rl-nudge {
+  align-self: center; margin: 10px auto 4px; padding: 5px 12px;
+  border-radius: 999px; font-size: 10.5px; letter-spacing: .06em;
+  color: rgba(240, 224, 255, .8);
+  background: rgba(126, 94, 200, .16);
+  border: 1px solid rgba(215, 197, 164, .22);
+  animation: rlNudgeIn .45s var(--ease, ease) both;
+}
+@keyframes rlNudgeIn {
+  from { opacity: 0; transform: translateY(5px); }
+  to   { opacity: 1; transform: none; }
+}
+html[data-motion="reduced"] .rl-nudge { animation: none; }
+
 /* ── 每条讯息旁的小牌签 ──
    牌是可见的过程，但 TA 的正文里不会提到它。 */
 .rl-msg__stack {

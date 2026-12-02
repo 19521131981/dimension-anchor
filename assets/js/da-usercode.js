@@ -126,15 +126,33 @@ window.DA_USERCODE = (function () {
     return (c || 'DA-XXXXXX') + ' + ' + n + '次';
   }
 
+  var PAY_CACHE = 'DA_PAY_CONFIG_CACHE';
+  function cachedPay() {
+    try {
+      var c = JSON.parse(localStorage.getItem(PAY_CACHE) || 'null');
+      return (c && (c.wechat || c.qr)) ? c : null;
+    } catch (e) { return null; }
+  }
+  /* 收款码以前要等 SDK 就绪 + 一次云端 RPC 才开始下载图片，
+     弱网上点开付款弹窗常常是空白好几秒。配置变化极少，
+     本地缓存先显示、后台再刷新，图片同时在页面空闲时预加载。 */
   function payConfig() {
-    return rpc('da_pay_config_get').then(function (d) {
-      return {
+    var cached = cachedPay();
+    var fresh = rpc('da_pay_config_get').then(function (d) {
+      var v = {
         wechat: (d && d.wechat) || DEFAULT_WECHAT,
         qr: (d && d.qr) || ''
       };
+      try { localStorage.setItem(PAY_CACHE, JSON.stringify(v)); } catch (e) {}
+      return v;
     }).catch(function () {
-      return { wechat: DEFAULT_WECHAT, qr: '' };
+      return cached || { wechat: DEFAULT_WECHAT, qr: '' };
     });
+    if (cached) {
+      fresh.catch(function () {});       /* 后台刷新，不挡住界面 */
+      return Promise.resolve(cached);
+    }
+    return fresh;
   }
 
   function grants() {
@@ -150,8 +168,9 @@ window.DA_USERCODE = (function () {
   function claimAll() {
     if (!signedIn()) return Promise.resolve({ added: 0, count: 0, reason: 'SIGN_IN_REQUIRED' });
     return grants().then(function (list) {
-      if (!list.length) return { added: 0, count: 0 };
+      if (!list.length) return { added: 0, count: 0, notes: [] };
       var added = 0;
+      var notes = [];
       var clouds = [];
       var chain = Promise.resolve();
       list.forEach(function (g) {
@@ -162,17 +181,19 @@ window.DA_USERCODE = (function () {
             if (!r) return;
             if (r.ok) {
               added += n;
+              notes.push(String(g.note || ''));
               if (r.cloud && typeof r.cloud.then === 'function') clouds.push(r.cloud);
             } else if (r.reason === 'ALREADY') {
               /* 本机已经记过：到账有效，只是不重复加、也不重复推云端 */
               added += n;
+              notes.push(String(g.note || ''));
             }
           }).catch(function () {});
         });
       });
       return chain.then(function () {
         return Promise.all(clouds).catch(function () {}).then(function () {
-          return { added: added, count: list.length };
+          return { added: added, count: list.length, notes: notes };
         });
       });
     });

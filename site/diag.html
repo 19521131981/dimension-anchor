@@ -68,7 +68,7 @@
     /* 1. 静态资源能不能取（判断是不是整个站点不通） */
     var el1 = row('① 静态资源 · 脚本');
     timed(function () {
-      return fetch('/assets/js/relay.js?v=' + Date.now(), { cache: 'no-store' })
+      return fetch('/assets/js/relay.js?v=20261202e' + Date.now(), { cache: 'no-store' })
         .then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.text(); })
         .then(function (t) { return t.length; });
     }).then(function (o) {
@@ -130,6 +130,6 @@
   run();
 })();
 </script>
-<script src="assets/js/da-notice.js?v=20261202a" defer></script>
+<script src="assets/js/da-notice.js?v=20261202c" defer></script>
 </body>
 </html>

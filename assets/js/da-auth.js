@@ -29,6 +29,9 @@ window.DA_AUTH = (function () {
   var subs = [], countdown = 0, cdTimer = null;
   /* 序列号：登录成功会提升 seq，让还在飞的旧 getSession 结果不能把新会话盖回去 */
   var authSeq = 0, listenerBound = false;
+  /* 显式退出 vs SDK 抖动：只有用户主动退出才允许抹掉快照 */
+  var explicitSignOut = false;
+  var reloginTimer = null, lastReloginTry = 0;
   var PENDING_KEY = 'DA2_PENDING_OTP';
   /* 会话快照：SDK 在 token 刷新失败时会清空自己的会话（Safari 上一次网络抖动就可能）。
      这里独立留一份，页面加载时若 SDK 读出未登录但快照仍有效，就写回去恢复。 */
@@ -123,14 +126,17 @@ window.DA_AUTH = (function () {
     } catch (e) {}
   }
   /* 把快照写回 SDK 的存储键，仅当它现在没有有效会话时 */
-  function restoreSdkSession() {
+  function restoreSdkSession(force) {
     try {
-      /* SDK 的键可能还在，但里面是失效/过期的会话——那种情况也要恢复 */
-      try {
-        var cur = JSON.parse(localStorage.getItem(SDK_SESSION_KEY) || 'null');
-        if (cur && cur.accessToken && cur.refreshToken &&
-            Number(cur.expiresAt || 0) > Date.now() + 30000) return false;  /* 有效，别动 */
-      } catch (e) {}
+      /* SDK 的键可能还在，但里面是失效/过期的会话——那种情况也要恢复。
+         force=true 用于「SDK 刚刚清掉自己的会话」后的二次确认。 */
+      if (!force) {
+        try {
+          var cur = JSON.parse(localStorage.getItem(SDK_SESSION_KEY) || 'null');
+          if (cur && cur.accessToken && cur.refreshToken &&
+              Number(cur.expiresAt || 0) > Date.now() + 30000) return false;  /* 有效，别动 */
+        } catch (e) {}
+      }
       var b = loadBackup();
       if (!b) return false;
       /* 必须保留真实 expiresAt。SDK 只在「距过期不足 90 秒」时才刷新 token；
@@ -319,6 +325,20 @@ window.DA_AUTH = (function () {
     }, 1000);
   }
 
+  /* SDK 抖动造成的 SIGNED_OUT 之后，稍后重新验证一次快照。
+     限频 8 秒，refresh token 真失效时不会变成死循环。 */
+  function scheduleRelogin() {
+    if (explicitSignOut || reloginTimer) return;
+    var delay = Math.max(800, 8000 - (Date.now() - lastReloginTry));
+    reloginTimer = setTimeout(function () {
+      reloginTimer = null;
+      lastReloginTry = Date.now();
+      if (!uid() && !explicitSignOut && loadBackup()) {
+        try { init(); } catch (e) {}
+      }
+    }, delay);
+  }
+
   function notify() {
     subs.forEach(function (fn) { try { fn(session); } catch (e) {} });
     try { document.dispatchEvent(new CustomEvent('da:authchange', { detail: { signedIn: !!uid() } })); } catch (e) {}
@@ -336,10 +356,17 @@ window.DA_AUTH = (function () {
     try {
       c.auth.onAuthStateChange(function (ev, s) {
         if (ev === 'SIGNED_OUT') {
+          /* SDK 在某次刷新抖动（Safari 很常见）里会直接把自己的会话清掉并派发
+             SIGNED_OUT。这里不能立刻擦快照、也不能把失败次数 +1：
+             快照是跨抖动恢复的唯一依据，擦了就真的要重收验证码。 */
+          authSeq++;                    /* 让在途的 getSession 结果失效 */
           session = null;
-          markBackupFailed();
+          /* 清掉等待中的 init，让下一次调用重新验证会话 */
+          _initP = null;
+          scheduleRelogin();
         } else if (s) {
           authSeq++;                    /* 新会话优先，旧 getSession 不许覆盖 */
+          explicitSignOut = false;
           session = s;
           saveBackup(s);                /* saveBackup 会把 fails 归零 */
         }
@@ -355,6 +382,12 @@ window.DA_AUTH = (function () {
     /* 关键：SDK 还没落地时不能把 ready 锁死。原来这里直接 ready=true 并
        返回 null，之后 SDK 加载好了也永远不再读会话——用户明明登录过却显示未登录。 */
     _initP = whenReady().then(function () {
+      /* ── 顺序至关重要 ──────────────────────────────────────────────
+         快照必须在 client() 之前写回 SDK 的存储键。
+         SDK 的 SessionManager 在创建实例时就把 localStorage 里的会话读进内存，
+         创建之后再写 localStorage 它根本看不见 —— 于是本次页面显示未登录，
+         下一次刷新却读到快照变成已登录，再刷新又被 SIGNED_OUT 清掉，来回跳。 */
+      restoreSdkSession();
       var c = client();
       if (!c) {
         /* 真的没接通也允许下次重试，不再一次性判死刑 */
@@ -363,23 +396,53 @@ window.DA_AUTH = (function () {
         paintChip();
         return null;
       }
-      var seq = authSeq;
       ready = true;
-      /* SDK 可能在刷新抖动时清掉自己的会话：先从快照恢复再读，避免误登出。 */
-      restoreSdkSession();
       bindAuthListener(c);
+      /* seq 必须在 bindAuthListener 之后取：注册监听器会立刻派发
+         INITIAL_SESSION（里面会 authSeq++），在之前取会让 getSession 的结果
+         被无条件丢弃，页面就停在"刚进来那一下"的状态。 */
+      var seq = authSeq;
       return c.auth.getSession().then(function (r) {
         var s = (r && r.data) || null;
         /* 若期间已经完成登录（seq 变了），这次读到的旧结果直接丢弃 */
         if (seq !== authSeq) return session;
+        if (!s) {
+          /* SDK 说没会话，但快照可能还在。强制写回后再读一次：
+             只有第二次也读不到，才承认这次恢复失败并进入冷却。 */
+          var hadBackup = !!loadBackup();
+          if (hadBackup && restoreSdkSession(true)) {
+            return c.auth.getSession().then(function (r2) {
+              var s2 = (r2 && r2.data) || null;
+              if (s2) {
+                session = s2;
+                saveBackup(s2);
+              } else {
+                session = null;
+                markBackupFailed();     /* 快照不擦，只加冷却，避免永久登出 */
+              }
+              paintChip();
+              notify();
+              return session;
+            }).catch(function () {
+              markBackupFailed();
+              paintChip();
+              notify();
+              return session;
+            });
+          }
+          session = null;
+          if (hadBackup) markBackupFailed();
+          paintChip();
+          notify();
+          return session;
+        }
         session = s;
-        if (session) saveBackup(session);
-        /* 瞬时读不到会话（网络抖动 / SDK 还没刷新完）不能把快照擦掉，
-           否则下一次打开就真的要重新收验证码了。只有显式退出才清快照。 */
+        saveBackup(session);
         paintChip();
         notify();
         return session;
       }).catch(function () {
+        /* 读会话失败（弱网）不能把已有 session 擦掉，也不能让 init 永久失败 */
         paintChip();
         return session;
       });
@@ -545,6 +608,7 @@ window.DA_AUTH = (function () {
         throw e;
       }
       authSeq++;                      /* 让在途的 getSession 结果失效 */
+      explicitSignOut = false;
       session = (r && r.data) || null;
       saveBackup(session);
       savePending(null);
@@ -565,10 +629,15 @@ window.DA_AUTH = (function () {
   function signOut() {
     var c = client();
     if (!c) return Promise.resolve();
+    explicitSignOut = true;               /* 阻止 SDK 的 SIGNED_OUT 触发自动重连 */
+    if (reloginTimer) { clearTimeout(reloginTimer); reloginTimer = null; }
     return c.auth.signOut().then(function () {
       authSeq++;
       session = null; saveBackup(null); savePending(null); stopCountdown(); notify();
-    }).catch(function (e) { throw new Error(e.message || '退出失败'); });
+    }).catch(function (e) {
+      explicitSignOut = false;
+      throw new Error(e.message || '退出失败');
+    });
   }
 
   /* ══ 界面：导航胶囊 + 弹窗 ═══════════════════════════════════ */

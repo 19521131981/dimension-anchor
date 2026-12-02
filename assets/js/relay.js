@@ -68,7 +68,7 @@ window.DA_RELAY = (function () {
         bar.innerHTML = '✦ 剩余次数 <b id="chatQuotaNum">' + left + '</b> 次 · 还有 <b>' +
           (FREE_MSGS - seq) + '</b> 条免费';
       } else {
-        bar.innerHTML = '✦ 剩余次数 <b id="chatQuotaNum">' + left + '</b> 次 · 每 2 条 1 次';
+        bar.innerHTML = '✦ 剩余次数 <b id="chatQuotaNum">' + left + '</b> 次 · 每两轮 1 次';
       }
     } else {
       var n = $('#chatQuotaNum');
@@ -288,6 +288,19 @@ window.DA_RELAY = (function () {
     return { id: c.i, rev: E.coin() };
   }
 
+  /* 一次回应可能连发好几条，每条都有自己的牌。
+     同一副牌里不重复抽，避免一句话挂两张一样的牌。 */
+  function drawHand(n) {
+    var deck = E.buildDeck(78);
+    E.shuffle(deck);
+    var out = [];
+    for (var i = 0; i < n && deck.length; i++) {
+      var c = deck[E.randInt(deck.length)];
+      out.push({ id: c.i, rev: E.coin() });
+    }
+    return out;
+  }
+
   function cardFacts(pick) {
     var c = D.byId(pick.id) || {};
     var rev = !!pick.rev;
@@ -452,27 +465,45 @@ window.DA_RELAY = (function () {
       '4. 不假甜、不敷衍、不把用户当傻子；可以说出不好的部分，但要有温度。\n' +
       '5. 中文回应，语言干净、克制、有留白，不要使用emoji和网络用语。';
 
+    var draws = (o.draws || []).map(function (d, i) {
+      return (i + 1) + '. ' + d;
+    }).join('\n');
+
     var sys = CORE + '\n\n' +
-      '现在是实时传讯（聊天）。你就是' + (o.charName || 'Ta') + '本人，正在和' + (o.userName || '她') + '对话。\n' +
-      '额外规则：\n' +
-      '- 每次只回一条，长度约' + N + '个字，与对方发的量级相近，绝不长篇大论。\n' +
-      '- 后台已为这一句抽了牌，牌意只影响你的态度与走向，绝对不要提到牌、占卜、维度、AI。\n' +
-      '- 【最高优先级】必须紧扣对方最新这句话的具体内容回应：对方说了什么，你就接什么。牌只决定你用什么态度、语气和温度说，不决定你说什么；人设决定你怎么说，也不决定你说什么。绝不答非所问、绝不自说自话、绝不跳到无关话题。\n' +
+      '现在是实时传讯（聊天）。你就是' + (o.charName || 'Ta') + '本人，正在和' + (o.userName || '她') + '对话。\n\n' +
+      '【这一轮怎么回，全部由牌决定】\n' +
+      '下面为你抽出了 4 张牌。先读牌意，再定这一轮的状态：\n' +
+      '- TA 此刻的心情（mood），由牌的气质决定；\n' +
+      '- 你们此刻的连接（relation / connection），由牌的关系走向决定；\n' +
+      '- 有没有某件事勾起了 TA 的情绪（trigger），牌里有旧事、回忆、误会、迟疑的意象就写出来，没有就写"无"；\n' +
+      '- 这一轮回几条（count，1～4 条），由牌的动静决定：热、快、冲动、话多的牌就多回；冷、静、收着的牌就少回；\n' +
+      '- 要不要先"拍一拍"（nudge）：牌意偏试探、犹豫、想引起注意时，可以先拍一下再说话，也可以只拍不说话；\n' +
+      '- 要不要已读不回（reply:false）：只有牌意明确显示抽离、沉默、暂时不想说（如隐士、宝剑四、月亮逆位）才用，十次里最多一次。\n' +
+      '这些判断要写进输出字段里，用户看不到，但你的语气与条数必须和它们一致。\n\n' +
+      '【说话的铁律】\n' +
+      (o.proactive
+        ? '- 这次不是回应：她没有说新的话，是 TA 自己想起她了。从牌意里挑一件具体的小事主动开口，别问"在吗""睡了吗"，别像客服问候。count 控制在 1～2 条。\n'
+        : '- 【最高优先级】每条消息都必须紧扣对方最新这句话的具体内容回应：对方说了什么，你就接什么。牌只决定回几条、什么语气、什么心情；人设决定你怎么说。都不决定你说什么。绝不答非所问、绝不自说自话、绝不跳到无关话题。\n') +
       '- 对方换话题时你就跟着换，别拽回上一句；对方只说两个字也要按这两个字回，不要脑补成别的情绪。\n' +
-      '- 必须理解上下文，记得之前说过的话。\n' +
-      '- 像真人聊天，可以有停顿、短句、反问。\n' +
-      '- 对方明显在戏弄、调戏、开玩笑或故意试探时，不必正面接招，也不用认真解释：怎么回看人设和这一句的暗牌态度。冷淡的人淡淡挡回去或沉默，熟稔的人接梗、反撩或轻轻戳破；牌意偏防备就留点距离，偏亲近就顺着靠近。不要当真、不要委屈、不要讲道理。\n' +
+      '- 必须理解上下文，记得之前说过的话。像真人聊天，可以有停顿、短句、反问。\n' +
+      '- 每条 10～' + Math.max(24, N) + ' 字，短句为主，连发时要像一口气打出来的几条，不要每条都完整得像书面语。\n' +
+      '- 绝对不要提到牌、占卜、维度、模型、分析、状态字段。\n' +
+      '- 对方明显在戏弄、调戏、开玩笑或故意试探时，不必正面接招：冷淡的人淡淡挡回去或沉默，熟稔的人接梗、反撩或轻轻戳破；牌意偏防备就留点距离，偏亲近就顺着靠近。不要当真、不要委屈、不要讲道理。\n' +
       (o.tease ? '【此刻这句话】' + o.tease + '——按上面这条处理，不必正面回答。\n' : '') +
       '\n' +
       '【对象名】' + (o.charName || '（未署名的存在）') + '\n' +
       '【提问者昵称】' + (o.userName || '她') + '\n' +
-      '【此刻情绪】' + (o.mood || '未言明') + '\n' +
-      '【关系类型】' + (o.relation || '未定义') + '\n' +
+      '【档案里的心情】' + (o.mood || '未言明') + '\n' +
+      '【档案里的关系】' + (o.relation || '未定义') + '\n' +
       '【对象人设】' + (o.persona || '（未提供，请从牌面与提问中谨慎推断，不要虚构设定）') + '\n' +
       (o.passphrase ? '【暗号】' + o.passphrase + '（若自然可在回应中呼应一次，不要生硬）\n' : '') +
       '【她想说的话】' + (o.words || '（沉默）') + '\n\n' +
-      '本轮暗牌（只影响语气，不可提及）：' + (o.draw || '') + '\n\n' +
-      '直接输出你要说的那一句话，不要 JSON、不要 Markdown、不要解释。';
+      '【本轮抽出的牌（全部只影响状态，不可在消息里提起）】\n' + draws + '\n\n' +
+      '【输出格式】只输出一个 JSON 对象，不要 Markdown、不要解释、不要多余文字：\n' +
+      '{"count":2,"mood":"…","relation":"…","trigger":"无","connection":"warm","read":true,"nudge":false,"reply":true,"messages":["第一条","第二条"]}\n' +
+      '字段说明：count 是 1～4 的整数，必须与 messages 长度相等；mood/relation/trigger 各 4～16 字；' +
+      'connection 只能是 warm / steady / guarded / distant / withdrawn 之一；read 恒为 true；' +
+      'reply=false 时 messages 必须是空数组；nudge=true 表示先拍一拍。';
     return sys;
   }
 
@@ -490,6 +521,7 @@ window.DA_RELAY = (function () {
         signal: ctrl && ctrl.signal,
         body: JSON.stringify({
           messages: messages,
+          raw: true,                /* 一轮多条的结构化结果由前端解析 */
           temperature: opt.temperature || 0.9,
           maxTokens: opt.maxTokens || 200
         })
@@ -532,20 +564,50 @@ window.DA_RELAY = (function () {
     o.tease = teaseSignal(o.lastUser || (last && last.content));
     var system = buildOracleSystem(o, N);
     var messages = [{ role: 'system', content: system }].concat(recentOracleHistory(history));
-    return callOracle(messages, { temperature: 0.9, maxTokens: 200 }).then(function (t) {
-      var j = parseJSON(t);
-      var text = (j && j.text ? String(j.text).trim() : '') || String(t || '').trim();
+    return callOracle(messages, { temperature: 0.95, maxTokens: 640 }).then(function (t) {
+      var j = parseJSON(t) || {};
+      var raw = Array.isArray(j.messages) ? j.messages : (j.text ? [j.text] : []);
+      var texts = [];
+      raw.slice(0, 4).forEach(function (x) {
+        var s = String(x == null ? '' : x).trim();
+        if (!s) return;
+        var err = validate(s);
+        if (err && err.cleaned) s = String(err.cleaned || s).trim();
+        if (s) texts.push(s);
+      });
+      /* 没按格式输出时，把整段按换行/句号拆成几条，不至于整轮回不来。 */
+      if (!texts.length && j.reply !== false) {
+        var t0 = String(t || '').trim().replace(/^```[\s\S]*?\n?/, '');
+        t0 = t0.split(/\n+/).map(function (s) { return s.replace(/^\s*[-·•\d.、]+\s*/, '').trim(); })
+          .filter(function (s) { return s && s.length > 1; });
+        if (!t0.length && String(t || '').trim()) t0 = [String(t).trim()];
+        texts = t0.slice(0, 3).map(function (s) {
+          var err2 = validate(s);
+          return (err2 && err2.cleaned) ? err2.cleaned : s;
+        }).filter(Boolean);
+      }
       /* 兜底句也要像活人在说话：轮换几句，不再每条都「……我在听。」 */
       var mid = ['……我在听。', '嗯，你说。', '我在。', '听着呢。', '……继续。'];
       var fallback = history.length === 0
         ? ((o.userName || '你') + '，我在。')
         : mid[Math.floor(Math.random() * mid.length)];
-      text = text || fallback;
-      var err = validate(text);
-      /* 清理违规词后如果句子被删空，宁可保留原文，也不能回落到兜底句——
-         兜底句连续出现就会被看成「模型坏了」。 */
-      if (err && err.cleaned) text = err.cleaned || text;
-      return text;
+      var silent = j.reply === false;
+      if (!silent && !texts.length) texts = [fallback];
+      var n = Number(j.count);
+      if (!isFinite(n) || n < 1) n = texts.length || 1;
+      n = Math.min(4, Math.max(1, Math.round(n)));
+      if (!silent) texts = texts.slice(0, n);
+      return {
+        texts: silent ? [] : texts,
+        count: silent ? 0 : texts.length,
+        mood: String(j.mood || '').slice(0, 24),
+        relation: String(j.relation || '').slice(0, 24),
+        trigger: String(j.trigger || '无').slice(0, 32),
+        connection: /^(warm|steady|guarded|distant|withdrawn)$/.test(j.connection) ? j.connection : 'steady',
+        read: j.read !== false,
+        nudge: !!j.nudge,
+        reply: !silent && texts.length > 0
+      };
     });
   }
 
@@ -588,10 +650,13 @@ window.DA_RELAY = (function () {
       persona: bits.persona,
       passphrase: bits.passphrase,
       words: bits.words,
-      draw: formatDraw(pick, f),
+      draws: [formatDraw(pick, f)],
       history: []
-    }).then(function (text) {
-      return { text: text, facts: f };
+    }).then(function (r) {
+      return {
+        text: (r && r.texts && r.texts[0]) || ((bits.userName || '你') + '，我在。'),
+        facts: f, meta: r
+      };
     });
   }
 
@@ -630,12 +695,16 @@ window.DA_RELAY = (function () {
       : '（注：档案在更早的时候更新过；历史里更晚的部分以历史为准。）';
   }
 
-  /* ════════════ 生成：对话回复（背后重新抽牌）════════════ */
-  function makeReply(lastUser, history) {
-    var pick = drawHidden();
-    var f = cardFacts(pick);
+  /* ════════════ 生成：一整轮回复（牌意决定条数 / 心情 / 连接 / 情绪触发）════════════ */
+  function makeReply(lastUser, history, proactive) {
+    /* 一次抽 4 张不重复的牌，把牌意整体交给对面：由牌决定这一轮回几条、
+       什么语气、有没有被什么勾起情绪，再按决定取前几张挂在消息上。 */
+    var hand = drawHand(4);
+    var facts = hand.map(cardFacts);
+    var draws = hand.map(function (p, i) { return formatDraw(p, facts[i]); });
+    var lead = facts[0] || {};
     var bits = profileBits();
-    var msgs = (history || []).map(function (m) {
+    var msgs = (history || []).filter(function (m) { return m.role !== 'nudge'; }).map(function (m) {
       return {
         role: m.role === 'me' ? 'user' : 'assistant',
         content: String(m.text == null ? '' : m.text)
@@ -649,16 +718,21 @@ window.DA_RELAY = (function () {
     return oracleReply({
       charName: bits.charName,
       userName: bits.userName || '',
-      mood: bits.mood || f.mood || '',
+      mood: bits.mood || lead.mood || '',
       relation: bits.relation,
       persona: bits.persona,
       passphrase: bits.passphrase,
       words: bits.words,
-      draw: formatDraw(pick, f),
+      draws: draws,
       lastUser: line,
+      proactive: !!proactive,
       history: msgs
-    }).then(function (text) {
-      return { text: text, card: { id: pick.id, rev: pick.rev } };
+    }).then(function (r) {
+      var items = r.texts.map(function (text, i) {
+        var p = hand[i % hand.length] || hand[0] || { id: 0, rev: false };
+        return { text: text, card: { id: p.id, rev: p.rev } };
+      });
+      return { items: items, meta: r, cards: hand };
     });
   }
 
@@ -902,6 +976,9 @@ window.DA_RELAY = (function () {
   }
 
   function msgHTML(m, showTime) {
+    if (m.role === 'nudge') {
+      return '<span class="rl-nudge">' + esc(String(m.text || '')) + '</span>';
+    }
     var time = showTime
       ? '<p class="rl-msg__time">' + esc(fmtTime(m.at)) + '</p>' : '';
     var isMe = m.role === 'me';
@@ -964,8 +1041,92 @@ window.DA_RELAY = (function () {
     var listEl = $('#chatList');
     if (listEl) listEl.scrollTop = listEl.scrollHeight;
   }
-  /* 一条讯息的完整节奏：9～11.2 秒。太快会让人一眼看出是机器在回。 */
+  /* ── 连接节奏（学字卡传讯的「像真人」部分）──────────────────────
+     已读 → 停顿 → 正在输入 → 出牌 → 一条或几条连发，间隔每次都不同。
+     内容仍是抽牌之后生成的，节奏只负责让它像真的有人在那边。 */
   function replyPace() { return 9000 + Math.floor(Math.random() * 2200); }
+  function readPace() { return 900 + Math.floor(Math.random() * 1300); }
+  function betweenPace() { return 2800 + Math.floor(Math.random() * 2400); }
+  function setChatState(t) { var st = $('#chatState'); if (st) st.textContent = t; }
+  function markRead() { setChatState('已读'); }
+
+  function showNudge() {
+    if (!state.thread) return;
+    /* 存成一条真正的记录：renderChat 会整屏重绘，
+       只往 DOM 里塞临时元素的话，下一条消息一来就没了。 */
+    S.threads.append(state.thread.id, {
+      role: 'nudge', text: (state.name || 'TA') + ' 拍了拍你'
+    });
+    appendMsg();
+  }
+
+  /* 播放一整轮：第一条之前保持 9～11 秒的等待，之后按牌意决定的条数连发。
+     done 收到 {silent, count, nudge}，调用方据此决定是否退费。 */
+  function playReply(result, started, pace, done) {
+    var items = (result && result.items) || [];
+    var meta = (result && result.meta) || {};
+    if (meta.nudge) showNudge();
+    var wait = Math.max(700, pace - (Date.now() - started));
+    var tTyping = setTimeout(showTyping, Math.floor(wait * 0.32));
+    var tCard = setTimeout(function () {
+      revealTypingCard(items[0] && items[0].card);
+    }, Math.floor(wait * 0.58));
+    setTimeout(function () {
+      clearTimeout(tTyping);
+      clearTimeout(tCard);
+      hideTyping();
+      if (!items.length) {
+        setChatState(meta.nudge ? '已读' : '信号稳定');
+        done && done({ silent: true, nudge: !!meta.nudge });
+        return;
+      }
+      var i = 0;
+      function next() {
+        if (i >= items.length) {
+          setChatState('信号稳定');
+          done && done({ silent: false, count: items.length });
+          return;
+        }
+        var rec = items[i++];
+        S.threads.append(state.thread.id, { role: 'ta', text: rec.text, card: rec.card });
+        appendMsg();
+        SND.hover();
+        if (i < items.length) {
+          setChatState('对方正在输入…');
+          setTimeout(next, betweenPace());
+        } else {
+          setChatState('信号稳定');
+          done && done({ silent: false, count: items.length });
+        }
+      }
+      next();
+    }, wait);
+  }
+
+  /* 主动开口：她久没说话、而那边也安静了一阵时，TA 自己想起一件事。
+     不扣次数，也不一定每次都发生——和真人一样，看心情。 */
+  var proactiveTimer = null, lastProactiveAt = 0;
+  function maybeProactive() {
+    if (state.phase !== 'chat' || !state.thread || state.busy || document.hidden) return;
+    var msgs = (state.thread.messages || []).filter(function (m) { return m.role !== 'nudge'; });
+    if (!msgs.length || msgs[msgs.length - 1].role !== 'me') return;
+    if (Date.now() - (msgs[msgs.length - 1].at || 0) < 100000) return;
+    if (Date.now() - lastProactiveAt < 180000) return;
+    if (Math.random() > 0.55) return;
+    lastProactiveAt = Date.now();
+    state.busy = true;
+    setChatState('对方正在输入…');
+    var started = Date.now();
+    makeReply('', msgs, true).then(function (r) {
+      playReply(r, started, replyPace(), function () { state.busy = false; });
+    }).catch(function () {
+      hideTyping();
+      state.busy = false;
+    });
+  }
+  function startProactive() {
+    if (!proactiveTimer) proactiveTimer = setInterval(maybeProactive, 45000);
+  }
 
   function appendMsg(rec) {
     state.thread = S.threads.get(state.thread.id);
@@ -998,26 +1159,24 @@ window.DA_RELAY = (function () {
     var input = $('#chatInput');
     input.value = '';
     input.style.height = 'auto';
-    showTyping();
 
+    /* 先「已读」，再停顿，才进入输入中——这一步让对面像真的看到了。 */
+    var readTimer = setTimeout(markRead, readPace());
     var started = Date.now();
     var pace = replyPace();
     makeReply(text, (state.thread.messages || []).slice(0, -1)).then(function (r) {
-      var wait = Math.max(700, pace - (Date.now() - started));
-      /* 等到一半时先把牌浮出来，剩下的一半才出文字 */
-      var previewTimer = setTimeout(function () { revealTypingCard(r.card); }, Math.floor(wait * 0.5));
-      setTimeout(function () {
-        clearTimeout(previewTimer);
-        hideTyping();
-        S.threads.append(state.thread.id, {
-          role: 'ta', text: r.text, card: r.card
-        });
-        appendMsg();
+      playReply(r, started, pace, function (out) {
+        clearTimeout(readTimer);
         state.busy = false;
-        if (willCharge && A) A.settle();
-        SND.hover();
-      }, wait);
+        if (out.silent) {
+          /* 牌意让 TA 已读不回：这一轮不算数，次数退回，别让人觉得付了钱什么都没等到。 */
+          if (willCharge && A) A.refund();
+          setSentCount(Math.max(0, sentCount() - 1));
+          refreshQuota();
+        } else if (willCharge && A) A.settle();
+      });
     }).catch(function (e) {
+      clearTimeout(readTimer);
       hideTyping();
       state.busy = false;
       /* 把原始错误留一份到云端：下次再有人失败，直接查库就知道原因 */
@@ -1062,20 +1221,16 @@ window.DA_RELAY = (function () {
     if (state.busy || !state.thread) return;
     state.busy = true;
     $('#chatErr').hidden = true;
-    showTyping();
+    var readTimer = setTimeout(markRead, readPace());
     var started = Date.now();
     var pace = replyPace();
     makeReply(text, (state.thread.messages || []).slice(0, -1)).then(function (r) {
-      var wait = Math.max(700, pace - (Date.now() - started));
-      var previewTimer = setTimeout(function () { revealTypingCard(r.card); }, Math.floor(wait * 0.5));
-      setTimeout(function () {
-        clearTimeout(previewTimer);
-        hideTyping();
-        S.threads.append(state.thread.id, { role: 'ta', text: r.text, card: r.card });
-        appendMsg();
+      playReply(r, started, pace, function () {
+        clearTimeout(readTimer);
         state.busy = false;
-      }, wait);
+      });
     }).catch(function (e) {
+      clearTimeout(readTimer);
       hideTyping();
       state.busy = false;
       /* 把原始错误留一份到云端：下次再有人失败，直接查库就知道原因 */
@@ -1215,6 +1370,7 @@ window.DA_RELAY = (function () {
     if (window.DA_AUTH && window.DA_AUTH.init) window.DA_AUTH.init().catch(function () {});
     bind();
     refreshQuota();
+    startProactive();
     var q = new URLSearchParams(location.search);
     if (q.get('fresh') === '1' && q.get('card')) {
       renderJudge();

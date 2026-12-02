@@ -8,7 +8,7 @@
 (function () {
   'use strict';
 
-  var SEEN = 'DA_NOTICE_20261129D';
+  var SEEN = 'DA_NOTICE_20261202';
   var busy = false;
 
   function loadScript(src) {
@@ -25,8 +25,8 @@
   /* 页面上没引次数组件时补一份，保证在任何页面都能领取 */
   function ensureParts() {
     var jobs = [];
-    if (!window.DA_ACCESS) jobs.push(loadScript('assets/js/da-access.js?v=20261129zz3'));
-    if (!window.DA_USERCODE) jobs.push(loadScript('assets/js/da-usercode.js?v=20261129zz3'));
+    if (!window.DA_ACCESS) jobs.push(loadScript('assets/js/da-access.js?v=20261202c'));
+    if (!window.DA_USERCODE) jobs.push(loadScript('assets/js/da-usercode.js?v=20261202c'));
     return Promise.all(jobs);
   }
 
@@ -93,10 +93,16 @@
       if (!window.DA_USERCODE || typeof DA_USERCODE.claimAll !== 'function') return;
       DA_USERCODE.claimAll().then(function (r) {
         var added = (r && r.added) || 0;
-        if (added > 0 && localStorage.getItem(SEEN) !== '1') {
-          try { localStorage.setItem(SEEN, '1'); } catch (e) {}
-          show(added);
-        }
+        if (added <= 0 || localStorage.getItem(SEEN) === '1') return;
+        /* 只有发放备注里明确写了「新人 / 欢迎 / welcome」的才是新人补贴。
+           以前只要 claimAll 到账就弹「新人补贴 送你 X 次」，把用户付费
+           或作者手工补的 9 次也说成系统白送，造成误会。普通到账交给
+           次数胶囊的 toast 提示，不在这里弹。 */
+        var notes = (r && Array.isArray(r.notes)) ? r.notes : [];
+        var isGift = notes.some(function (n) { return /新人|欢迎|welcome|新用户/i.test(n); });
+        if (!isGift) return;
+        try { localStorage.setItem(SEEN, '1'); } catch (e) {}
+        show(added);
       }).catch(function () {});
     });
   }

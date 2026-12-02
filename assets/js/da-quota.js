@@ -23,8 +23,8 @@
 
   function ensureParts() {
     var jobs = [];
-    if (!window.DA_ACCESS) jobs.push(loadScript('assets/js/da-access.js?v=20261129n'));
-    if (!window.DA_USERCODE) jobs.push(loadScript('assets/js/da-usercode.js?v=20261129n'));
+    if (!window.DA_ACCESS) jobs.push(loadScript('assets/js/da-access.js?v=20261202c'));
+    if (!window.DA_USERCODE) jobs.push(loadScript('assets/js/da-usercode.js?v=20261202c'));
     return Promise.all(jobs);
   }
 
@@ -120,7 +120,7 @@
     el.innerHTML =
       '<div class="daq__box" role="dialog" aria-modal="true" aria-label="剩余次数与补充">' +
         '<h2 class="daq__t">剩余 ' + n + ' 次</h2>' +
-        '<p class="daq__n">传讯每 2 条消耗 1 次 · 抽牌解读每次 1 次</p>' +
+        '<p class="daq__n">每 2 轮传讯消耗 1 次 · TA 回几条都不另算 · 抽牌解读每次 1 次</p>' +
 
         '<div class="daq__sec">' +
           '<p class="daq__k">你的专属编码</p>' +
@@ -137,14 +137,14 @@
         '<div class="daq__sec">' +
           '<p class="daq__k">价格</p>' +
           '<div class="daq__price">' +
-            '<div><span>9 次</span><b>¥11.9</b></div>' +
-            '<div><span>35 次</span><b>¥30.9</b></div>' +
-            '<div><span>39 次</span><b>¥35.9</b></div>' +
-            '<div><span>99 次</span><b>¥69.9</b></div>' +
-            '<div><span>199 次</span><b>¥119.9</b></div>' +
+            '<div><span>9 次</span><b>¥9.9</b></div>' +
+            '<div><span>35 次</span><b>¥22.9</b></div>' +
+            '<div><span>39 次</span><b>¥25.9</b></div>' +
+            '<div><span>99 次</span><b>¥49.9</b></div>' +
+            '<div><span>199 次</span><b>¥70.9</b></div>' +
             '<div class="daq__price-more"><span>更多档位</span><b>微信问</b></div>' +
           '</div>' +
-          '<p class="daq__per">次数可拆分使用：抽牌解读 1 次，传讯每 2 条 1 次</p>' +
+          '<p class="daq__per">次数可拆分使用：抽牌解读 1 次；每两轮传讯 1 次，回几条都不另算</p>' +
           '<p class="daq__schedule">✦ 小作者每晚 10 点上线，为付费用户充值占卜码，付款后当晚统一到账。</p>' +
           '<p class="daq__story">这个小站是小作者一个人慢慢搭起来的。每一张牌面、每一次回应、每一个你看到的小细节，都是很多个晚上一点点磨出来的。没有团队，也没有谁在背后帮忙，只有她反复想着，怎么让它更像一个真正能接住你的地方。<br>你收到的每一个回答，都不是随便凑出来的。她希望它认真、温柔，也希望它在你需要的时候，刚好说中那一句。<br>所以每一次支持，她都认真记着。谢谢你愿意留在这里 ✦</p>' +
         '</div>' +
@@ -361,21 +361,50 @@
     pill.setAttribute('aria-label', '剩余次数与补充');
     document.body.appendChild(pill);
     pill.addEventListener('click', open);
-    var signedIn = !!(window.DA_AUTH && typeof DA_AUTH.uid === 'function' && DA_AUTH.uid());
-    var synced = Promise.resolve();
-    /* 已登录：先把云端余额拉下来对账（首次会把本机余额迁上去） */
-    if (signedIn && window.DA_ACCESS && typeof DA_ACCESS.syncCloud === 'function') {
-      synced = DA_ACCESS.syncCloud().catch(function () {});
-    }
-    ensureParts().then(function () {
-      paint();
-      /* 关键：对账完成后立刻领取一次，不再等 6 秒——
-         用户经常开完页面就切走，延迟领取会让他们永远收不到。 */
-      synced.then(function () {
-        setTimeout(autoClaim, 300);
-      });
-    });
     paint();
+
+    /* 登录态是异步落定的（SDK 要读存储、可能还要刷 token）。
+       原来只在 DOMContentLoaded 那一刻查一次 uid()，经常查到空的，
+       于是整页都按「未登录」显示，次数也只留在本机 —— 用户看到
+       「登录没了但次数还在」。现在以通行证 init 完成为准，并在每次
+       登录态变化时重新对账。 */
+    var lastAuth = null;
+    function onAuthChange() {
+      var signedIn = !!(window.DA_AUTH && typeof DA_AUTH.uid === 'function' && DA_AUTH.uid());
+      if (signedIn === lastAuth) return;
+      lastAuth = signedIn;
+      var synced = Promise.resolve();
+      if (signedIn && window.DA_ACCESS && typeof DA_ACCESS.syncCloud === 'function') {
+        synced = DA_ACCESS.syncCloud().catch(function () {});
+      }
+      ensureParts().then(function () {
+        return synced;
+      }).then(function () {
+        paint(true);
+        /* 对账完成后立刻领取一次，不再等 6 秒——
+           用户经常开完页面就切走，延迟领取会让他们永远收不到。 */
+        if (signedIn) setTimeout(autoClaim, 300);
+      });
+    }
+    document.addEventListener('da:authchange', onAuthChange);
+    var authP = (window.DA_AUTH && typeof DA_AUTH.init === 'function')
+      ? DA_AUTH.init().catch(function () { return null; })
+      : Promise.resolve(null);
+    authP.then(onAuthChange);
+
+    /* 收款码提前下载：等用户点开付款弹窗再去 RPC + 拉图，弱网下要好几秒。
+       缓存里的地址优先，没有就用当前配置的兜底地址。 */
+    setTimeout(function () {
+      try {
+        var url = '/assets/media/pay-qr.webp?v=20261129A';
+        var c = JSON.parse(localStorage.getItem('DA_PAY_CONFIG_CACHE') || 'null');
+        if (c && c.qr) url = c.qr;
+        var img = new Image();
+        img.decoding = 'async';
+        img.src = url;
+      } catch (e) {}
+    }, 1200);
+
     /* 兑换/领取之后刷新一次，避免长期停在旧数字 */
     setInterval(function () { paint(); }, 4000);
     setInterval(autoClaim, 45000);
