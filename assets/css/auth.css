@@ -182,6 +182,12 @@
    这两个 class 之前只在 JS 里被创建，没有任何样式：
    相册图会按原图尺寸撑破圆形，文字会作为独立格子挤乱桌面端导航。 */
 .avatar { overflow: visible !important; }
+/* 头像本身很小（桌面约 28px），手指/鼠标稍微偏一点就点不到。
+   用一圈透明的伪元素把热区往外扩 12px，视觉不变、好点很多。 */
+.avatar::after {
+  content: ''; position: absolute; inset: -12px; border-radius: 50%;
+  z-index: 1;
+}
 .avatar__photo {
   position: absolute; inset: 0; width: 100%; height: 100%;
   object-fit: cover; border-radius: 50%; display: block;
@@ -192,7 +198,10 @@
   transform: translateY(-50%);
   padding: 4px 9px; border-radius: 999px;
   font-size: 10.5px; line-height: 1; letter-spacing: .12em;
-  white-space: nowrap; pointer-events: none;
+  white-space: nowrap;
+  /* 文字本身也要能点：它是按钮的子元素，点它会冒泡到头像按钮。
+     之前设成 pointer-events:none，用户点「用户中心」四个字完全没反应。 */
+  pointer-events: auto; cursor: pointer;
   color: #FFEBC8;
   background: rgba(28, 18, 48, .74);
   border: 1px solid rgba(215, 197, 164, .42);

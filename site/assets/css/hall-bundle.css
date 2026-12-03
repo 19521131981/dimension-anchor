@@ -4071,6 +4071,10 @@ select:focus-visible,
 .nav__auth.is-in { color: #D8C6A2; }
 .nav__auth.is-in .dot { background: #D8C6A2; box-shadow: 0 0 9px rgba(216, 198, 162, .85); }
 .avatar { overflow: visible !important; }
+.avatar::after {
+  content: ''; position: absolute; inset: -12px; border-radius: 50%;
+  z-index: 1;
+}
 .avatar__photo {
   position: absolute; inset: 0; width: 100%; height: 100%;
   object-fit: cover; border-radius: 50%; display: block;
@@ -4081,7 +4085,8 @@ select:focus-visible,
   transform: translateY(-50%);
   padding: 4px 9px; border-radius: 999px;
   font-size: 10.5px; line-height: 1; letter-spacing: .12em;
-  white-space: nowrap; pointer-events: none;
+  white-space: nowrap;
+  pointer-events: auto; cursor: pointer;
   color: #FFEBC8;
   background: rgba(28, 18, 48, .74);
   border: 1px solid rgba(215, 197, 164, .42);
