@@ -302,7 +302,7 @@
             '</button>';
         }).join('') + '</div></div>' +
         '<div class="field"><label>想让 TA 知道的事（可跳过）</label><textarea id="dNote" maxlength="200" placeholder="最近的心情、想分享的一件事……"></textarea></div>' +
-        '<p class="hint" style="margin-top:10px">由 AI 创作的角色幻想信件，生成约需 5–20 秒。</p>';
+        '<p class="hint" style="margin-top:10px">星海会按 TA 的性格慢慢落笔，约需 5–20 秒。</p>';
       els.dlgBody.querySelector('#dLen').addEventListener('click', function (e) {
         var b = e.target.closest('.opt'); if (!b) return;
         dlgForm.length = b.getAttribute('data-k');
@@ -318,7 +318,7 @@
 
   els.btnDaily.addEventListener('click', function () {
     if (M.state.mode === 'local') {
-      toast('本机模式没有 AI 通道：请用 node server.js 启动本地服务，或访问线上站点', 4200);
+      toast('本机模式暂时接不到星海：请访问线上站点，或使用本地服务', 4200);
       return;
     }
     openDialog({ kind: todayRec ? 'letter' : 'daily' });
