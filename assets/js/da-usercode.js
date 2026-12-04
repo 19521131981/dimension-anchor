@@ -127,27 +127,46 @@ window.DA_USERCODE = (function () {
   }
 
   var PAY_CACHE = 'DA_PAY_CONFIG_CACHE';
+  /* 兜底：即使云端 RPC 还没回来，弹窗也要立刻有图有号。
+     配置几乎不会变，先把已知值显示出来，后台再校正。 */
+  var DEFAULT_QR = '/assets/media/pay-qr.webp?v=20261129A';
+  var FALLBACK_PAY = { wechat: DEFAULT_WECHAT, qr: DEFAULT_QR };
   function cachedPay() {
     try {
       var c = JSON.parse(localStorage.getItem(PAY_CACHE) || 'null');
       return (c && (c.wechat || c.qr)) ? c : null;
     } catch (e) { return null; }
   }
-  /* 收款码以前要等 SDK 就绪 + 一次云端 RPC 才开始下载图片，
-     弱网上点开付款弹窗常常是空白好几秒。配置变化极少，
-     本地缓存先显示、后台再刷新，图片同时在页面空闲时预加载。 */
+  function savePay(v) {
+    try { localStorage.setItem(PAY_CACHE, JSON.stringify(v)); } catch (e) {}
+    return v;
+  }
+  /* 收款码以前要等 SDK 就绪 + 云端 RPC 才开始下载图片，
+     弱网上点开付款弹窗常常空白好几秒。
+     现在：缓存优先 → 直连 client 发 RPC（不再等 premium/登录链路）→ 失败用兜底。 */
   function payConfig() {
     var cached = cachedPay();
-    var fresh = rpc('da_pay_config_get').then(function (d) {
-      var v = {
-        wechat: (d && d.wechat) || DEFAULT_WECHAT,
-        qr: (d && d.qr) || ''
-      };
-      try { localStorage.setItem(PAY_CACHE, JSON.stringify(v)); } catch (e) {}
-      return v;
-    }).catch(function () {
-      return cached || { wechat: DEFAULT_WECHAT, qr: '' };
-    });
+    var direct = null;
+    try { direct = client(); } catch (e) { direct = null; }
+    var req;
+    if (direct && direct.database && typeof direct.database.rpc === 'function') {
+      req = direct.database.rpc('da_pay_config_get').then(function (r) {
+        if (r && r.error) throw new Error(r.error.message || 'rpc error');
+        var d = r && r.data;
+        return savePay({
+          wechat: (d && d.wechat) || DEFAULT_WECHAT,
+          qr: (d && d.qr) || DEFAULT_QR
+        });
+      });
+    } else {
+      req = rpc('da_pay_config_get').then(function (d) {
+        return savePay({
+          wechat: (d && d.wechat) || DEFAULT_WECHAT,
+          qr: (d && d.qr) || DEFAULT_QR
+        });
+      });
+    }
+    var fresh = req.catch(function () { return cached || FALLBACK_PAY; });
     if (cached) {
       fresh.catch(function () {});       /* 后台刷新，不挡住界面 */
       return Promise.resolve(cached);

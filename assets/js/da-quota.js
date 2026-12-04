@@ -24,7 +24,7 @@
   function ensureParts() {
     var jobs = [];
     if (!window.DA_ACCESS) jobs.push(loadScript('assets/js/da-access.js?v=20261204a'));
-    if (!window.DA_USERCODE) jobs.push(loadScript('assets/js/da-usercode.js?v=20261204a'));
+    if (!window.DA_USERCODE) jobs.push(loadScript('assets/js/da-usercode.js?v=20261204b'));
     return Promise.all(jobs);
   }
 
@@ -175,13 +175,13 @@
 
         '<div class="daq__sec">' +
           '<p class="daq__k">方式一 · 扫码支付</p>' +
-          '<p class="daq__v" id="daqPay">正在读取收款方式…</p>' +
-          '<img class="daq__qr" id="daqQr" alt="收款码" hidden>' +
+          '<p class="daq__v" id="daqPay">扫下面这个码，备注「你的编码 + 次数」</p>' +
+          '<img class="daq__qr" id="daqQr" alt="收款码" src="/assets/media/pay-qr.webp?v=20261129A">' +
         '</div>' +
 
         '<div class="daq__sec">' +
           '<p class="daq__k">方式二 · 加小作者微信转账</p>' +
-          '<p class="daq__wechat" id="daqWechat">—</p>' +
+          '<p class="daq__wechat" id="daqWechat">liangyefei12345678</p>' +
           '<button class="daq__btn daq__copy" id="daqCopy" type="button">复制微信号</button>' +
           '<p class="daq__hint">不加码也没关系：加上面这个微信，转账时备注写上面那行，' +
             '她会回你一串占卜码，回来这里兑换就行。</p>' +
@@ -262,8 +262,10 @@
       DA_USERCODE.payConfig().then(function (p) {
         var wx = p.wechat || '';
         payEl.textContent = wx ? '扫下面这个码，备注「编码 + 次数」' : '扫码后会核对你的编码';
-        if (p.qr) { qrEl.src = p.qr; qrEl.hidden = false; }
-        if (wxEl) wxEl.textContent = wx || '暂时取不到，稍后再试';
+        /* 云端返回了才换，返回空就保留页面上已经显示的兜底图 */
+        if (p.qr) qrEl.src = p.qr;
+        qrEl.hidden = false;
+        if (wxEl && wx) wxEl.textContent = wx;
         if (copyBtn) {
           copyBtn.addEventListener('click', function () {
             var done = function () {
@@ -283,8 +285,7 @@
           });
         }
       }).catch(function () {
-        payEl.textContent = '暂时取不到收款方式，请稍后再试';
-        if (wxEl) wxEl.textContent = '暂时取不到，稍后再试';
+        /* 拉不到就保持兜底的二维码和微信号，不要把已经能用的界面改成错误提示 */
       });
     });
 
@@ -437,6 +438,12 @@
         img.decoding = 'async';
         img.src = url;
       } catch (e) {}
+      /* 顺手把收款配置预热到缓存，等用户点开付款弹窗时就是现成的 */
+      ensureParts().then(function () {
+        if (window.DA_USERCODE && typeof DA_USERCODE.payConfig === 'function') {
+          Promise.resolve(DA_USERCODE.payConfig()).catch(function () {});
+        }
+      });
     }, 1200);
 
     /* 兑换/领取之后刷新一次，避免长期停在旧数字 */

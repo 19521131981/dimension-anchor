@@ -26,7 +26,7 @@
   function ensureParts() {
     var jobs = [];
     if (!window.DA_ACCESS) jobs.push(loadScript('assets/js/da-access.js?v=20261204a'));
-    if (!window.DA_USERCODE) jobs.push(loadScript('assets/js/da-usercode.js?v=20261204a'));
+    if (!window.DA_USERCODE) jobs.push(loadScript('assets/js/da-usercode.js?v=20261204b'));
     return Promise.all(jobs);
   }
 
