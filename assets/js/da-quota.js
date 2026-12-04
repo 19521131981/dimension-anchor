@@ -3,8 +3,7 @@
    ----------------------------------------------------------------------
    任何页面右上角都能看到剩余次数，点开即补充：
    · 专属编码（登录后可用，付款时备注「编码 + 次数」）
-   · 收款码 / 微信号
-   · 占卜码兑换
+   · 收款码 / 微信号（扫码备注 或 微信转账，二选一）
    · 同步到账（把云端已发放的领进本机）
    页面没引次数组件时自己补一份，保证在哪儿都能用。
    ══════════════════════════════════════════════════════════════════════ */
@@ -183,19 +182,11 @@
           '<p class="daq__k">方式二 · 加小作者微信转账</p>' +
           '<p class="daq__wechat" id="daqWechat">liangyefei12345678</p>' +
           '<button class="daq__btn daq__copy" id="daqCopy" type="button">复制微信号</button>' +
-          '<p class="daq__hint">不加码也没关系：加上面这个微信，转账时备注写上面那行，' +
-            '她会回你一串占卜码，回来这里兑换就行。</p>' +
+          '<p class="daq__hint">加上面这个微信直接转账，备注写上面那行，' +
+            '她核对后会把次数直接充到你的编码里，不用再兑换。</p>' +
         '</div>' +
 
-        '<div class="daq__sec">' +
-          '<p class="daq__k">已有占卜码</p>' +
-          '<div class="daq__row">' +
-            '<input class="daq__in" id="daqInput" placeholder="输入占卜码" autocomplete="off">' +
-            '<button class="daq__btn" id="daqRedeem" type="button">兑换</button>' +
-          '</div>' +
-          '<p class="daq__msg" id="daqMsg"></p>' +
-        '</div>' +
-
+        '<p class="daq__msg" id="daqMsg"></p>' +
         '<button class="daq__btn" id="daqSync" type="button" style="width:100%;margin-bottom:8px">同步已发放的次数</button>' +
         '<button class="daq__close" id="daqClose" type="button">关闭</button>' +
       '</div>';
@@ -289,27 +280,8 @@
       });
     });
 
-    /* 兑换 */
-    var btn = el.querySelector('#daqRedeem');
+    /* 不再支持输入占卜码兑换：付款只走扫码/微信转账，按编码统一发放。 */
     var msg = el.querySelector('#daqMsg');
-    btn.addEventListener('click', function () {
-      var v = el.querySelector('#daqInput').value.trim();
-      if (!v) { msg.className = 'daq__msg is-err'; msg.textContent = '先输入占卜码'; return; }
-      btn.disabled = true;
-      msg.className = 'daq__msg';
-      msg.textContent = '正在验证…';
-      var r = window.DA_ACCESS ? DA_ACCESS.redeem(v) : { ok: false, reason: 'NO_ACCESS' };
-      if (r && r.ok) {
-        msg.textContent = '兑换成功，加了 ' + r.uses + ' 次，现在剩 ' + r.left + ' 次';
-        el.querySelector('#daqInput').value = '';
-        paint();
-        el.querySelector('.daq__t').textContent = '剩余 ' + left() + ' 次';
-      } else {
-        msg.className = 'daq__msg is-err';
-        msg.textContent = (window.DA_ACCESS && DA_ACCESS.message) ? DA_ACCESS.message(r || {}) : '占卜码无效';
-      }
-      btn.disabled = false;
-    });
 
     /* 同步到账 */
     var sync = el.querySelector('#daqSync');
