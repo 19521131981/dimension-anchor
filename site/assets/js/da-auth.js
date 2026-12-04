@@ -1095,7 +1095,7 @@ window.DA_AUTH = (function () {
      用 JS 插入而不改各页 HTML：两页共用一份逻辑，桌面/手机布局都不受影响。 */
   function labelAvatar() {
     var btn = document.getElementById('avatarBtn');
-    if (!btn || btn.querySelector('.avatar__label')) return;
+    if (!btn || btn.querySelector('.avatar__label') || btn.querySelector('.avatar__word')) return;
     var wrap = document.createElement('span');
     wrap.className = 'avatar__label';
     wrap.textContent = '用户中心';
