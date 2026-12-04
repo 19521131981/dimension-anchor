@@ -25,8 +25,8 @@
   /* 页面上没引次数组件时补一份，保证在任何页面都能领取 */
   function ensureParts() {
     var jobs = [];
-    if (!window.DA_ACCESS) jobs.push(loadScript('assets/js/da-access.js?v=20261202c'));
-    if (!window.DA_USERCODE) jobs.push(loadScript('assets/js/da-usercode.js?v=20261202c'));
+    if (!window.DA_ACCESS) jobs.push(loadScript('assets/js/da-access.js?v=20261204a'));
+    if (!window.DA_USERCODE) jobs.push(loadScript('assets/js/da-usercode.js?v=20261204a'));
     return Promise.all(jobs);
   }
 

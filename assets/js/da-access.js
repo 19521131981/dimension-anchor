@@ -206,6 +206,17 @@ window.DA_ACCESS = (function () {
     } catch (e) {}
   })();
 
+  /* 用云端权威余额直接改写本机镜像。
+     用户中心/次数弹窗打开时调用：即使本机镜像因为换设备、清缓存、
+     或某次领取失败停在旧数字，这里也能把真实余额拉回来。 */
+  function setLocal(free, paid) {
+    var s = load();
+    s.freeLeft = Math.max(0, Number(free) || 0);
+    s.paidLeft = Math.max(0, Number(paid) || 0);
+    save(s);
+    return status();
+  }
+
   /* 只读检查：还有没有次数 */
   function canUse() { return status().left > 0; }
 
@@ -264,6 +275,7 @@ window.DA_ACCESS = (function () {
     consume: consume, refund: refund, settle: settle,
     consumeBatch: consumeBatch, refundBatch: refundBatch, settleBatch: settleBatch,
     message: message, reset: reset, FREE_TIMES: FREE_TIMES,
+    setLocal: setLocal,
     syncCloud: syncCloud, pushGive: pushGive, pushTake: pushTake
   };
 })();

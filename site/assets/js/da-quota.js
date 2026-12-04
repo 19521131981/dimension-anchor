@@ -23,13 +23,37 @@
 
   function ensureParts() {
     var jobs = [];
-    if (!window.DA_ACCESS) jobs.push(loadScript('assets/js/da-access.js?v=20261202c'));
-    if (!window.DA_USERCODE) jobs.push(loadScript('assets/js/da-usercode.js?v=20261202c'));
+    if (!window.DA_ACCESS) jobs.push(loadScript('assets/js/da-access.js?v=20261204a'));
+    if (!window.DA_USERCODE) jobs.push(loadScript('assets/js/da-usercode.js?v=20261204a'));
     return Promise.all(jobs);
   }
 
   function left() {
     return window.DA_ACCESS && DA_ACCESS.status ? DA_ACCESS.status().left : 0;
+  }
+
+  /* 直接从云端取权威余额写回本机。
+     da-access 的 syncCloud 在「有未确认扣费」时会主动跳过，
+     结果就是用户换了设备/清了缓存后，本机一直停在旧数字
+     （比如明明到账 99 次，页面只显示 9 次）。这里绕开那层保护，
+     在用户主动打开次数弹窗时以云端为准。 */
+  var lastCloudAt = 0;
+  function refreshCloud(force) {
+    if (!window.DA_AUTH || typeof DA_AUTH.uid !== 'function' || !DA_AUTH.uid()) return Promise.resolve(null);
+    if (!window.DA_ACCESS || typeof DA_ACCESS.setLocal !== 'function') return Promise.resolve(null);
+    if (!force && Date.now() - lastCloudAt < 25000) return Promise.resolve(null);
+    if (!window.DA_USERCODE || typeof DA_USERCODE.client !== 'function') return Promise.resolve(null);
+    var c = null;
+    try { c = DA_USERCODE.client(); } catch (e) { c = null; }
+    if (!c || !c.database || !c.database.rpc) return Promise.resolve(null);
+    lastCloudAt = Date.now();
+    return c.database.rpc('da_q_get').then(function (r) {
+      var d = r && r.data;
+      if (!d || !d.ok) return null;
+      DA_ACCESS.setLocal(d.free_left, d.paid_left);
+      paint(true);
+      return d;
+    }).catch(function () { return null; });
   }
 
   function style() {
@@ -177,6 +201,13 @@
       '</div>';
     document.body.appendChild(el);
     requestAnimationFrame(function () { el.classList.add('is-on'); });
+
+    /* 打开弹窗就先向云端要一次真实余额，别让用户盯着一个旧数字。 */
+    refreshCloud(true).then(function (d) {
+      if (!d) return;
+      var t = el.querySelector('.daq__t');
+      if (t) t.textContent = '剩余 ' + left() + ' 次';
+    });
 
     function close() {
       el.classList.remove('is-on');
@@ -383,7 +414,10 @@
         paint(true);
         /* 对账完成后立刻领取一次，不再等 6 秒——
            用户经常开完页面就切走，延迟领取会让他们永远收不到。 */
-        if (signedIn) setTimeout(autoClaim, 300);
+        if (signedIn) {
+          refreshCloud(true);
+          setTimeout(autoClaim, 300);
+        }
       });
     }
     document.addEventListener('da:authchange', onAuthChange);
@@ -409,9 +443,9 @@
     setInterval(function () { paint(); }, 4000);
     setInterval(autoClaim, 45000);
     document.addEventListener('visibilitychange', function () {
-      if (!document.hidden) autoClaim();
+      if (!document.hidden) { autoClaim(); refreshCloud(); }
     });
-    window.addEventListener('focus', function () { autoClaim(); });
+    window.addEventListener('focus', function () { autoClaim(); refreshCloud(); });
   }
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', build);
