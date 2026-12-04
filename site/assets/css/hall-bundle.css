@@ -4191,3 +4191,27 @@ select:focus-visible,
   .auth-dlg .dialog__title { font-size: 22px !important; }
   .auth__mycode-row b { font-size: 18px !important; }
 }
+
+/* 移动端首屏不要整屏淡入：
+   慢网下底图会先以 opacity:0 黑一帧，再花 1.6 秒亮起来，
+   新用户看到的就是「闪屏」。手机端直接显示底图和界面。 */
+@media (max-width: 900px) {
+  .plate__art {
+    animation: none !important;
+    opacity: 1 !important;
+    transition: none !important;
+    transform: none !important;
+  }
+  .mx-enter .plate__art,
+  .mx-enter .orbitsvg {
+    opacity: 1 !important;
+    transition: none !important;
+  }
+  .bar,
+  .card,
+  .portals {
+    animation: none !important;
+    opacity: 1 !important;
+    transform: none !important;
+  }
+}

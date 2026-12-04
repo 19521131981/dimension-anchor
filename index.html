@@ -6,7 +6,8 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-<meta name="theme-color" content="#2A2145" />
+<meta name="theme-color" content="#14102A" />
+<style>html,body{background:#14102A;margin:0}</style>
 <link rel="icon" href="data:,">
 <title>DIMENSION ANCHOR · 维度锚点 — 星轨大厅</title>
 <meta property="og:type" content="website" />
@@ -21,9 +22,9 @@
 <meta name="twitter:description" content="沉浸在月光与轨道之间的大厅，五座空间入口与隐藏的星际讯息。" />
 <meta name="twitter:image" content="https://www.dimanchor.xyz/assets/media/observatory-desktop.webp?v=20261128a" />
 <meta name="description" content="DIMENSION ANCHOR 维度锚点 · 月光幻想宇宙。星轨大厅：塔罗观测站、星际通讯局、我们的小屋、星轨档案馆、每日探索。" />
-<link rel="preload" as="image" href="assets/media/hall/hall-plate.webp?v=20261204e" />
+<link rel="preload" as="image" href="assets/media/hall/hall-plate.webp?v=20261204e" fetchpriority="high" />
 <!-- 首屏样式合并为一个请求（源文件仍在 assets/css 下，按原顺序拼接） -->
-<link rel="stylesheet" href="assets/css/hall-bundle.css?v=20261204e" />
+<link rel="stylesheet" href="assets/css/hall-bundle.css?v=20261205a" />
 <link rel="stylesheet" href="assets/css/auth.css?v=20261204d">
 <script defer src="/_vercel/insights/script.js"></script>
 </head>
@@ -43,7 +44,7 @@
     <!-- ── 视觉层：锐利底图 JPG + screen 光层视频 ──
          底图永远是原始设计图（绝对不糊），视频以 screen 混合叠在上方，
          只透出光尘、流光与月面辉光，暗部全部透明，不给画面带来任何糊感 -->
-    <img decoding="async" class="plate__art" src="assets/media/hall/hall-plate.webp?v=20261204e"
+    <img decoding="async" fetchpriority="high" class="plate__art" src="assets/media/hall/hall-plate.webp?v=20261204e"
          alt="DIMENSION ANCHOR 星轨大厅：珍珠色拱廊环绕中央月环，月色笼罩宫殿尖顶，五道入口排在长廊尽头" />
     <!-- VIDEO-LAZYLOAD-P1 -->
     <!-- 带宽优化：窄屏(≤900px)视频本就被 CSS 隐藏/效果甚微，不下载 ~2MB 光层视频，静态底图照常显示 -->
