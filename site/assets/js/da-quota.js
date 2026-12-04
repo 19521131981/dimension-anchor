@@ -294,6 +294,7 @@
         sync.disabled = false;
         if (r && r.added > 0) {
           msg.textContent = '到账 ' + r.added + ' 次，现在剩 ' + left() + ' 次';
+          announceClaim(r.added);
           paint();
           el.querySelector('.daq__t').textContent = '剩余 ' + left() + ' 次';
         } else if (r && r.reason === 'SIGN_IN_REQUIRED') {
@@ -310,6 +311,12 @@
     });
   }
 
+
+  function announceClaim(added) {
+    try {
+      document.dispatchEvent(new CustomEvent('da:claimed', { detail: { added: Number(added) || 0 } }));
+    } catch (e) {}
+  }
 
   function toast(text) {
     var el = document.createElement('div');
@@ -341,6 +348,7 @@
       var done = function () {
         paint(true);
         toast('已到账 ' + added + ' 次');
+        announceClaim(added);
         var modal = document.getElementById('daqModal');
         if (modal) {
           var t = modal.querySelector('.daq__t');

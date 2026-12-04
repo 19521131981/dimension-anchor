@@ -54,20 +54,25 @@
     document.head.appendChild(s);
   }
 
-  function show(added) {
+  function esc(s) {
+    return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) {
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c];
+    });
+  }
+
+  /* 通用小卡片：新人补贴和给单个用户的留言共用同一套样式。 */
+  function showCard(opt) {
     style();
+    if (document.getElementById('danoticeLive')) return false;
     var el = document.createElement('div');
+    el.id = 'danoticeLive';
     el.className = 'danotice';
     el.innerHTML =
-      '<div class="danotice__box" role="dialog" aria-modal="true" aria-label="新人补贴">' +
-        '<p class="danotice__k">A SMALL GIFT</p>' +
-        '<h2 class="danotice__t">新人补贴</h2>' +
-        '<p class="danotice__d">' +
-          '送你 <b>' + added + ' 次</b>，已经放进次数里了。<br><br>' +
-          '这个站是一个人做的。用起来哪里别扭、哪里看不懂，' +
-          '都可以直接说，我会改。' +
-        '</p>' +
-        '<button class="danotice__btn" type="button">收到了</button>' +
+      '<div class="danotice__box" role="dialog" aria-modal="true" aria-label="' + esc(opt.title || '站内留言') + '">' +
+        '<p class="danotice__k">' + esc(opt.kicker || 'A NOTE FOR YOU') + '</p>' +
+        '<h2 class="danotice__t">' + esc(opt.title || '') + '</h2>' +
+        '<p class="danotice__d">' + String(opt.body || '') + '</p>' +
+        '<button class="danotice__btn" type="button">' + esc(opt.button || '收下了') + '</button>' +
       '</div>';
     document.body.appendChild(el);
     requestAnimationFrame(function () { el.classList.add('is-on'); });
@@ -79,12 +84,63 @@
     btn.addEventListener('click', close);
     el.addEventListener('click', function (e) { if (e.target === el) close(); });
     btn.focus();
+    return true;
+  }
+
+  function show(added) {
+    return showCard({
+      kicker: 'A SMALL GIFT',
+      title: '新人补贴',
+      body: '送你 <b>' + added + ' 次</b>，已经放进次数里了。<br><br>' +
+        '这个站是一个人做的。用起来哪里别扭、哪里看不懂，' +
+        '都可以直接说，我会改。',
+      button: '收到了'
+    });
+  }
+
+  /* 给单个用户的小纸条：按专属编码从云端读取，读完在本机记一次。
+     这样发放次数和留言可以一起到，不会打扰其他用户。 */
+  var noteBusy = false;
+  function showPersonalNote() {
+    if (noteBusy) return;
+    if (!window.DA_AUTH || typeof DA_AUTH.uid !== 'function' || !DA_AUTH.uid()) return;
+    noteBusy = true;
+    Promise.resolve(DA_AUTH.init()).then(function () {
+      var c = DA_AUTH.client();
+      if (!c || !c.database || typeof c.database.rpc !== 'function') return null;
+      return c.database.rpc('da_my_message');
+    }).then(function (r) {
+      var msg = r && r.data;
+      if (!msg || typeof msg !== 'object') return;
+      var id = String(msg.id || '');
+      if (!id) return;
+      var seenKey = 'DA_USER_MSG_' + id;
+      try { if (localStorage.getItem(seenKey) === '1') return; } catch (e) {}
+      var tries = 0;
+      function place() {
+        if (document.getElementById('danoticeLive')) {
+          if (tries++ < 20) setTimeout(place, 350);
+          return;
+        }
+        var shown = showCard({
+          kicker: msg.kicker || 'A NOTE FOR YOU',
+          title: msg.title || '',
+          body: msg.body || '',
+          button: msg.button || '收下了'
+        });
+        if (shown) {
+          try { localStorage.setItem(seenKey, '1'); } catch (e) {}
+        }
+      }
+      setTimeout(place, 1400);
+    }).catch(function () {}).then(function () { noteBusy = false; });
   }
 
   function run() {
     if (busy) return;
     if (!window.DA_AUTH || typeof DA_AUTH.uid !== 'function' || !DA_AUTH.uid()) return;
     busy = true;
+    showPersonalNote();
 
     /* 领取必须每次都做：之前只要弹过一次公告就不再拉取，
        结果用户后来付的款一直挂着领不到。弹窗只负责提示，不负责领取。 */
@@ -286,6 +342,11 @@
   }
 
   function boot() {
+    /* 到账时顺手再看一眼有没有新的个人留言：
+       用户停在页面上不动，次数胶囊自动领取后也能收到。 */
+    document.addEventListener('da:claimed', function () {
+      setTimeout(showPersonalNote, 1000);
+    });
     /* beat 早已不存在，这行曾抛 ReferenceError 让 boot 后面全不执行
        （公告、版本检查、到账领取全废）。直接用 ensureParts 即可。 */
     ensureParts();
