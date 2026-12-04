@@ -66,6 +66,15 @@ button { font: inherit; color: inherit; background: none; border: 0; cursor: poi
   --u:  1cqw;
   --uh: 0.5628cqw;
 }
+/* 首屏底图未解码前的低清占位：避免新用户先看到一块纯黑再突然亮图。 */
+.plate::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: #17102b url("data:image/webp;base64,UklGRrAAAABXRUJQVlA4IKQAAAAQBgCdASooABcAPt1gqFCopSOiqrgKARAbiWUAuwAI5Z10iY2a+NVOOd61C98X3njsa7mHXGQAueAA/iMDgcZUYI+l3O+cIuQtWOZwmflUht2tunYZjLeWv5Hm8x3Tpk1iKxEZ/Fqd9IJWHwvhpG2o9m9GhHZDS0Rv6cGrS4vDdOUEbVOUErPHGAHdIOdib8zkzslDdxhfhgTmTAhsV79mQOAAAA==") center top / 100% auto no-repeat;
+  pointer-events: none;
+}
 .plate__art {
   display: block;
   width: 100%;
@@ -4196,6 +4205,12 @@ select:focus-visible,
    慢网下底图会先以 opacity:0 黑一帧，再花 1.6 秒亮起来，
    新用户看到的就是「闪屏」。手机端直接显示底图和界面。 */
 @media (max-width: 900px) {
+  .plate::before {
+    inset: 0 0 auto;
+    height: var(--hero);
+    background-size: 212% 100%;
+    background-position: 50% 14.6%;
+  }
   .plate__art {
     animation: none !important;
     opacity: 1 !important;
