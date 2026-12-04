@@ -226,64 +226,93 @@
 
   /* ══ 领取来信对话框 ════════════════════════════════════════ */
   var dlgForm = { kind: 'daily' };
-  /* 收信解锁：主动写信 2 封及以上（规格 20261128）——星海回应已经开始说话的人 */
-  function outCount() {
+  /* 收信解锁：主动写信 2 封及以上（规格 20261128）——星海回应已经开始说话的人。
+     登录后信件存在云端，不能再只数本机 DA_STORE；否则寄了两封也永远显示 0。 */
+  function localOutCount() {
     try {
       return (S.letters.list() || []).filter(function (l) {
         return l.direction === 'out' && l.status !== 'draft';
       }).length;
     } catch (e) { return 0; }
   }
+  function outCount() {
+    var local = localOutCount();
+    if (!M || typeof M.list !== 'function') return Promise.resolve(local);
+    return M.list({ direction: 'out' }).then(function (all) {
+      var seen = {};
+      var n = 0;
+      (all || []).forEach(function (l) {
+        if (!l || l.status === 'draft') return;
+        var id = String(l.id || l.lid || '');
+        if (id && seen[id]) return;
+        if (id) seen[id] = 1;
+        n++;
+      });
+      /* 云端和本机都算；同一封被两边都读到时不重复。 */
+      ((S && S.letters ? S.letters.list() : []) || []).forEach(function (l) {
+        if (!l || l.direction !== 'out' || l.status === 'draft') return;
+        var id = String(l.id || '');
+        if (id && seen[id]) return;
+        if (id) seen[id] = 1;
+        n++;
+      });
+      return n;
+    }).catch(function () { return local; });
+  }
   function unlockGate() {
-    var n = outCount();
-    if (n >= 2) return true;
-    var body = els.dlgBody;
-    body.innerHTML =
-      '<div class="field" style="text-align:center;padding:14px 6px;">' +
-      '<p style="font-size:15px;color:#F6EEFF;letter-spacing:.08em;margin:0 0 10px;">星海还没有收到你的声音</p>' +
-      '<p style="font-size:12.5px;line-height:1.9;color:rgba(246,238,255,.75);margin:0 0 16px;">' +
-      '先去书写室写下 <b style="color:#FFDF9E">' + (2 - n) + ' 封</b>信——' +
-      '星海只会回应已经开始说话的人。写满两封，TA 的信就会落在你的信匣里。</p>' +
-      '<a class="btn btn--primary" href="' + (window.DA_LINK ? DA_LINK.fix('outgoing.html') : 'outgoing.html') + '">去写一封信</a>' +
-      '</div>';
-    els.dlgFoot.style.display = 'none';
-    els.dlg.hidden = false;
-    return false;
+    return outCount().then(function (n) {
+      if (n >= 2) return true;
+      var body = els.dlgBody;
+      body.innerHTML =
+        '<div class="field" style="text-align:center;padding:14px 6px;">' +
+        '<p style="font-size:15px;color:#F6EEFF;letter-spacing:.08em;margin:0 0 10px;">星海还没有收到你的声音</p>' +
+        '<p style="font-size:12.5px;line-height:1.9;color:rgba(246,238,255,.75);margin:0 0 16px;">' +
+        '先去书写室写下 <b style="color:#FFDF9E">' + (2 - n) + ' 封</b>信——' +
+        '星海只会回应已经开始说话的人。写满两封，TA 的信就会落在你的信匣里。</p>' +
+        '<a class="btn btn--primary" href="' + (window.DA_LINK ? DA_LINK.fix('outgoing.html') : 'outgoing.html') + '">去写一封信</a>' +
+        '</div>';
+      els.dlgFoot.style.display = 'none';
+      els.dlg.hidden = false;
+      return false;
+    });
   }
 
   function openDialog(opts) {
-    if (!unlockGate()) return;
-    dlgForm = { kind: (opts && opts.kind) || 'daily', profileId: '', length: 'short', note: '' };
-    els.dlgTitle.textContent = dlgForm.kind === 'daily' ? '领取今日来信' : '请 TA 再写一封';
-    els.dlgStep.textContent = dlgForm.kind === 'daily' ? 'TODAY · STELLAR MAIL' : 'ANOTHER LETTER';
-    var profiles = S ? S.profiles.list() : [];
-    var theme = L.DAILY_THEMES[L.dayIdx() % L.DAILY_THEMES.length];
-    els.dlgBody.innerHTML =
-      '<div class="field"><label>谁来写这封信</label><span class="sel"><select id="dChar">' +
-      '<option value="">星辰（通用幻想信）</option>' +
-      profiles.map(function (p) { return '<option value="' + esc(p.id) + '">' + esc(p.name) + '</option>'; }).join('') +
-      '</select><img class="sel__arrow" src="assets/media/post/select-arrow.webp" alt=""></span><p class="hint">' + (profiles.length ? '读取已保存的角色档案，语气会贴合 TA 的性格。' : '还没有角色档案——在塔罗观测站的连接仪式里保存过角色后，TA 会出现在这里。') + '</p></div>' +
-      '<div class="field"><label>信的主题</label><input id="dTheme" maxlength="20" value="' + esc(dlgForm.kind === 'daily' ? theme : '') + '" placeholder="' + esc(theme) + '"><p class="hint">留空即用今日主题「' + esc(theme) + '」。</p></div>' +
-      '<div class="field"><label>信的长度</label><div class="opt-grid" id="dLen">' +
-      L.LENGTHS.map(function (o) {
-        var on = o.k === 'short' ? ' is-on' : '';
-        var parts = o.cn.split('·');
-        var head = (parts[0] || '').trim(), sub = (parts[1] || '').trim();
-        return '<button class="opt' + on + '" type="button" data-k="' + o.k + '">' +
-          '<img class="opt__icon" src="assets/media/post/icon-' + o.k + '.webp" alt="">' +
-          '<span class="opt__txt">' + esc(head) + (sub ? '<small>' + esc(sub) + '</small>' : '') + '</span>' +
-          '</button>';
-      }).join('') + '</div></div>' +
-      '<div class="field"><label>想让 TA 知道的事（可跳过）</label><textarea id="dNote" maxlength="200" placeholder="最近的心情、想分享的一件事……"></textarea></div>' +
-      '<p class="hint" style="margin-top:10px">由 AI 创作的角色幻想信件，生成约需 5–20 秒。</p>';
-    els.dlgBody.querySelector('#dLen').addEventListener('click', function (e) {
-      var b = e.target.closest('.opt'); if (!b) return;
-      dlgForm.length = b.getAttribute('data-k');
-      els.dlgBody.querySelectorAll('.opt').forEach(function (x) { x.classList.toggle('is-on', x === b); });
+    return unlockGate().then(function (ok) {
+      if (!ok) return false;
+      dlgForm = { kind: (opts && opts.kind) || 'daily', profileId: '', length: 'short', note: '' };
+      els.dlgTitle.textContent = dlgForm.kind === 'daily' ? '领取今日来信' : '请 TA 再写一封';
+      els.dlgStep.textContent = dlgForm.kind === 'daily' ? 'TODAY · STELLAR MAIL' : 'ANOTHER LETTER';
+      var profiles = S ? S.profiles.list() : [];
+      var theme = L.DAILY_THEMES[L.dayIdx() % L.DAILY_THEMES.length];
+      els.dlgBody.innerHTML =
+        '<div class="field"><label>谁来写这封信</label><span class="sel"><select id="dChar">' +
+        '<option value="">星辰（通用幻想信）</option>' +
+        profiles.map(function (p) { return '<option value="' + esc(p.id) + '">' + esc(p.name) + '</option>'; }).join('') +
+        '</select><img class="sel__arrow" src="assets/media/post/select-arrow.webp" alt=""></span><p class="hint">' + (profiles.length ? '读取已保存的角色档案，语气会贴合 TA 的性格。' : '还没有角色档案——在塔罗观测站的连接仪式里保存过角色后，TA 会出现在这里。') + '</p></div>' +
+        '<div class="field"><label>信的主题</label><input id="dTheme" maxlength="20" value="' + esc(dlgForm.kind === 'daily' ? theme : '') + '" placeholder="' + esc(theme) + '"><p class="hint">留空即用今日主题「' + esc(theme) + '」。</p></div>' +
+        '<div class="field"><label>信的长度</label><div class="opt-grid" id="dLen">' +
+        L.LENGTHS.map(function (o) {
+          var on = o.k === 'short' ? ' is-on' : '';
+          var parts = o.cn.split('·');
+          var head = (parts[0] || '').trim(), sub = (parts[1] || '').trim();
+          return '<button class="opt' + on + '" type="button" data-k="' + o.k + '">' +
+            '<img class="opt__icon" src="assets/media/post/icon-' + o.k + '.webp" alt="">' +
+            '<span class="opt__txt">' + esc(head) + (sub ? '<small>' + esc(sub) + '</small>' : '') + '</span>' +
+            '</button>';
+        }).join('') + '</div></div>' +
+        '<div class="field"><label>想让 TA 知道的事（可跳过）</label><textarea id="dNote" maxlength="200" placeholder="最近的心情、想分享的一件事……"></textarea></div>' +
+        '<p class="hint" style="margin-top:10px">由 AI 创作的角色幻想信件，生成约需 5–20 秒。</p>';
+      els.dlgBody.querySelector('#dLen').addEventListener('click', function (e) {
+        var b = e.target.closest('.opt'); if (!b) return;
+        dlgForm.length = b.getAttribute('data-k');
+        els.dlgBody.querySelectorAll('.opt').forEach(function (x) { x.classList.toggle('is-on', x === b); });
+      });
+      els.dlgFoot.style.display = '';
+      els.dlg.hidden = false;
+      document.body.style.overflow = 'hidden';
+      return true;
     });
-    els.dlgFoot.style.display = '';
-    els.dlg.hidden = false;
-    document.body.style.overflow = 'hidden';
   }
   function closeDialog() { els.dlg.hidden = true; document.body.style.overflow = ''; }
 
