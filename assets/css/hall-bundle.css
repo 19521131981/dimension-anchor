@@ -4168,6 +4168,18 @@ select:focus-visible,
 }
 .avatar--word:hover { filter: brightness(1.1); }
 .avatar--word.is-in .avatar__word { color: #FFE9C4; }
+/* 桌面端旧版 .avatar 规则用了 absolute + left:93.09cqw，
+   和新版 flex 入口叠加后会把胶囊推到屏幕外。这里明确复位，
+   并给右侧固定「剩余次数」胶囊留出位置。 */
+@media (min-width: 901px) {
+  .avatar--word {
+    position: relative !important;
+    left: auto !important;
+    right: auto !important;
+    top: auto !important;
+    margin-right: 98px !important;
+  }
+}
 @media (max-width: 560px) {
   .auth-dlg { padding: 12px; }
   .auth-dlg .dialog__box {
