@@ -812,6 +812,46 @@ html[data-motion="reduced"] .rl-bub--typing i { animation: none; }
 .auth__forever-card { text-align: center; padding: 18px 10px 8px; }
 .auth__forever-card i { display: block; font-style: normal; font-size: 34px; color: #A9863F; }
 .auth__forever-card b { display: block; margin: 8px 0; font-size: 19px !important; color: #62477E !important; }
+
+/* ══ 手机聊天：放宽气泡 / 收掉重复标题 / 一屏 7–8 条（20261217） ══ */
+@media (max-width: 760px) {
+  body[data-phase="chat"] .rl-top { padding: 6px 12px 2px; }
+  body[data-phase="chat"] .rl-top__brand { display: none; }
+  body[data-phase="chat"] .rl-chat__head { padding: 5px 10px 3px; }
+  body[data-phase="chat"] .rl-quota__bar { display: none; }
+  .rl-chat { height: calc(100svh - 40px); }
+  .rl-chat__ava, .rl-chat__ava-me { width: 25px; height: 25px; }
+  .rl-chat__head b { font-size: 13px; }
+  .rl-chat__state { font-size: 9px; }
+  .rl-chat__list { padding: 6px 1px 2px; }
+
+  /* 关键：气泡宽度不再被两层 84% 相乘压窄，短句绝不三个字就换行 */
+  .rl-msg { margin-top: 4px; gap: 6px; align-items: flex-start; }
+  .rl-msg__ava { width: 20px; height: 20px; font-size: 8px; }
+  .rl-msg__stack { max-width: calc(100% - 26px); gap: 2px; }
+  .rl-msg__bub {
+    max-width: 100%; padding: 4px 9px;
+    font-size: 12.2px; line-height: 1.5; letter-spacing: .015em;
+    border-radius: 10px;
+  }
+  .rl-msg--ta .rl-msg__bub { color: #FFF8EE; background: linear-gradient(168deg, rgba(72, 54, 120, .82), rgba(34, 20, 62, .9)); }
+  .rl-msg--me .rl-msg__bub { color: #FFF9EC; }
+  .rl-msg__time { margin-top: 5px; font-size: 8.5px; }
+  .rl-nudge { margin: 4px auto 1px; padding: 2px 8px; font-size: 9px; }
+  .rl-card { padding: 2px 6px 2px 3px; gap: 4px; }
+  .rl-card img { width: 14px; height: 19px; }
+  .rl-card b { font-size: 8.5px; }
+  .rl-bub--typing { padding: 6px 9px; gap: 4px; }
+  .rl-bub--typing i { width: 4px; height: 4px; }
+
+  .rl-chat__acts { padding: 1px 3px 4px; gap: 5px; }
+  .rl-chat__acts-t { display: none; }
+  .rl-act { padding: 4px 8px; font-size: 10.5px; }
+  .rl-chat__bar { padding: 4px 3px calc(6px + env(safe-area-inset-bottom, 0)); gap: 6px; }
+  .rl-chat__input { padding: 6px 10px; font-size: 12px; }
+  .rl-chat__plus { width: 31px; height: 31px; }
+  .rl-chat__send { width: 33px; height: 33px; }
+}
 .auth__forever-card p { margin: 0; font-size: 13px; line-height: 1.9; color: #6B5C78; }
 
 /* ── 情侣头像：相册图 ── */
