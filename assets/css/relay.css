@@ -41,8 +41,8 @@ button { font: inherit; color: inherit; background: none; border: 0; cursor: poi
 .rl-scene { position: fixed; inset: 0; z-index: 0; overflow: hidden; }
 .rl-scene__art {
   position: absolute; inset: 0; width: 100%; height: 100%;
-  object-fit: cover; object-position: center 30%;
-  filter: saturate(.82) brightness(.52) contrast(1.06);
+  object-fit: cover; object-position: center 22%;
+  filter: saturate(.96) brightness(.78) contrast(1.04);
 }
 .rl-scene__light {
   position: absolute; inset: 0; width: 100%; height: 100%;
@@ -51,8 +51,8 @@ button { font: inherit; color: inherit; background: none; border: 0; cursor: poi
 .rl-scene__veil {
   position: absolute; inset: 0;
   background:
-    radial-gradient(120% 84% at 50% -6%, rgba(30, 16, 58, .38), transparent 62%),
-    linear-gradient(180deg, rgba(20, 10, 42, .55) 0%, rgba(20, 10, 42, .32) 42%, rgba(12, 6, 28, .84) 100%);
+    radial-gradient(120% 84% at 50% -6%, rgba(34, 20, 62, .2), transparent 64%),
+    linear-gradient(180deg, rgba(20, 10, 42, .26) 0%, rgba(20, 10, 42, .16) 38%, rgba(12, 6, 28, .78) 100%);
 }
 
 /* ══ 顶栏 ═════════════════════════════════════════════════════ */
@@ -493,6 +493,36 @@ html[data-motion="reduced"] .rl-card { animation: none; }
 }
 .rl-chat__err .rl-jbtn { margin: 10px auto 2px; }
 
+/* 动作互动：不占竖向空间，横向滑动；点一下等于说一句话 */
+.rl-chat__acts {
+  display: flex; align-items: center; gap: 7px;
+  padding: 4px 4px 7px;
+  overflow-x: auto; overscroll-behavior-x: contain;
+  scrollbar-width: none;
+}
+.rl-chat__acts::-webkit-scrollbar { display: none; }
+.rl-chat__acts-t {
+  flex: 0 0 auto; margin-right: 2px;
+  font-size: 10px; letter-spacing: .16em;
+  color: rgba(232, 214, 255, .62);
+  white-space: nowrap;
+}
+.rl-act {
+  flex: 0 0 auto;
+  padding: 6px 11px; border-radius: 999px;
+  font-size: 11px; letter-spacing: .06em;
+  color: rgba(255, 242, 214, .92);
+  border: 1px solid rgba(232, 207, 158, .34);
+  background: linear-gradient(160deg, rgba(96, 68, 38, .5), rgba(46, 32, 76, .6));
+  transition: border-color .25s var(--ease), background .25s var(--ease), transform .25s var(--ease);
+}
+.rl-act:hover, .rl-act:focus-visible {
+  border-color: rgba(255, 232, 178, .7);
+  background: linear-gradient(160deg, rgba(132, 96, 50, .68), rgba(68, 46, 112, .72));
+}
+.rl-act:active { transform: scale(.96); }
+.rl-act[disabled] { opacity: .45; cursor: default; }
+
 .rl-chat__bar {
   display: flex; align-items: flex-end; gap: 9px;
   padding: 11px 4px calc(14px + env(safe-area-inset-bottom, 0));
@@ -627,8 +657,29 @@ body[data-phase="judge"] .rl-top__spacer { width: 86px; }
   .rl-judge__acts { flex-direction: column; align-items: stretch; gap: 8px; margin-top: 14px; }
   .rl-jbtn { text-align: left; padding: 10px 18px 9px; }
   .rl-jbtn b { font-size: 13px; }
-  .rl-chat { height: calc(100vh - 52px); }
-  .rl-msg__bub { max-width: 80%; font-size: 13px; }
+  /* 竖屏一屏尽量放下 7–8 条：压缩气泡、头像与行距，动作条横滑不占高 */
+  .rl-chat { height: calc(100dvh - 46px); }
+  .rl-chat__head { padding: 7px 12px 5px; }
+  .rl-chat__ava, .rl-chat__ava-me { width: 30px; height: 30px; }
+  .rl-quota__bar { padding: 4px 10px; font-size: 10px; }
+  .rl-chat__list { padding: 8px 2px 4px; }
+  .rl-msg { margin-top: 7px; gap: 7px; }
+  .rl-msg__ava { width: 24px; height: 24px; font-size: 9px; }
+  .rl-msg__stack { max-width: 84%; gap: 3px; }
+  .rl-msg__bub { max-width: 84%; padding: 6px 10px; font-size: 12.4px; line-height: 1.55; }
+  .rl-msg__time { margin-top: 8px; font-size: 9px; }
+  .rl-nudge { margin: 6px auto 2px; padding: 3px 9px; font-size: 9.5px; }
+  .rl-card { padding: 2px 8px 2px 4px; }
+  .rl-card img { width: 17px; height: 23px; }
+  .rl-card b { font-size: 9px; }
+  .rl-bub--typing { padding: 8px 11px; }
+  .rl-chat__acts { padding: 2px 4px 5px; }
+  .rl-chat__acts-t { font-size: 9px; }
+  .rl-act { padding: 5px 9px; font-size: 10.5px; }
+  .rl-chat__bar { padding: 6px 4px calc(8px + env(safe-area-inset-bottom, 0)); }
+  .rl-chat__input { padding: 7px 11px; font-size: 12.5px; }
+  .rl-chat__plus { width: 34px; height: 34px; }
+  .rl-chat__send { width: 36px; height: 36px; }
   .rl-toast { bottom: calc(96px + env(safe-area-inset-bottom, 0)); }
 }
 

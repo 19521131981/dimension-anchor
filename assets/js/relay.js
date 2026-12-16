@@ -476,17 +476,18 @@ window.DA_RELAY = (function () {
       '- TA 此刻的心情（mood），由牌的气质决定；\n' +
       '- 你们此刻的连接（relation / connection），由牌的关系走向决定；\n' +
       '- 有没有某件事勾起了 TA 的情绪（trigger），牌里有旧事、回忆、误会、迟疑的意象就写出来，没有就写"无"；\n' +
-      '- 这一轮回几条（count，1～4 条），由牌的动静决定：热、快、冲动、话多的牌就多回；冷、静、收着的牌就少回；\n' +
+      '- 这一轮回几条（count，固定 2～3 条）：把想说的话拆成两三个短句连发，像手机聊天，不像一整段独白；\n' +
       '- 要不要先"拍一拍"（nudge）：牌意偏试探、犹豫、想引起注意时，可以先拍一下再说话，也可以只拍不说话；\n' +
       '- 要不要已读不回（reply:false）：只有牌意明确显示抽离、沉默、暂时不想说（如隐士、宝剑四、月亮逆位）才用，十次里最多一次。\n' +
       '这些判断要写进输出字段里，用户看不到，但你的语气与条数必须和它们一致。\n\n' +
       '【说话的铁律】\n' +
       (o.proactive
-        ? '- 这次不是回应：她没有说新的话，是 TA 自己想起她了。从牌意里挑一件具体的小事主动开口，别问"在吗""睡了吗"，别像客服问候。count 控制在 1～2 条。\n'
+        ? '- 这次不是回应：她没有说新的话，是 TA 自己想起她了。从牌意里挑一件具体的小事主动开口，别问"在吗""睡了吗"，别像客服问候。count 控制在 2 条。\n'
         : '- 【最高优先级】每条消息都必须紧扣对方最新这句话的具体内容回应：对方说了什么，你就接什么。牌只决定回几条、什么语气、什么心情；人设决定你怎么说。都不决定你说什么。绝不答非所问、绝不自说自话、绝不跳到无关话题。\n') +
       '- 对方换话题时你就跟着换，别拽回上一句；对方只说两个字也要按这两个字回，不要脑补成别的情绪。\n' +
       '- 必须理解上下文，记得之前说过的话。像真人聊天，可以有停顿、短句、反问。\n' +
-      '- 每条 10～' + Math.max(24, N) + ' 字，短句为主，连发时要像一口气打出来的几条，不要每条都完整得像书面语。\n' +
+      '- 每条 6～' + Math.max(16, Math.min(20, N)) + ' 字，短句为主；两三条之间要有停顿感，像真的一条条按发送，不要每条都完整得像书面语。\n' +
+      '- 对方用一个动作靠近时，用她的反应接住这个动作，不要重复动作本身，不要写括号里的舞台描写。\n' +
       '- 绝对不要提到牌、占卜、维度、模型、分析、状态字段。\n' +
       '- 对方明显在戏弄、调戏、开玩笑或故意试探时，不必正面接招：冷淡的人淡淡挡回去或沉默，熟稔的人接梗、反撩或轻轻戳破；牌意偏防备就留点距离，偏亲近就顺着靠近。不要当真、不要委屈、不要讲道理。\n' +
       (o.tease ? '【此刻这句话】' + o.tease + '——按上面这条处理，不必正面回答。\n' : '') +
@@ -501,7 +502,7 @@ window.DA_RELAY = (function () {
       '【本轮抽出的牌（全部只影响状态，不可在消息里提起）】\n' + draws + '\n\n' +
       '【输出格式】只输出一个 JSON 对象，不要 Markdown、不要解释、不要多余文字：\n' +
       '{"count":2,"mood":"…","relation":"…","trigger":"无","connection":"warm","read":true,"nudge":false,"reply":true,"messages":["第一条","第二条"]}\n' +
-      '字段说明：count 是 1～4 的整数，必须与 messages 长度相等；mood/relation/trigger 各 4～16 字；' +
+      '字段说明：count 是 2～3 的整数，必须与 messages 长度相等；mood/relation/trigger 各 4～16 字；' +
       'connection 只能是 warm / steady / guarded / distant / withdrawn 之一；read 恒为 true；' +
       'reply=false 时 messages 必须是空数组；nudge=true 表示先拍一拍。';
     return sys;
@@ -595,7 +596,7 @@ window.DA_RELAY = (function () {
       if (!silent && !texts.length) texts = [fallback];
       var n = Number(j.count);
       if (!isFinite(n) || n < 1) n = texts.length || 1;
-      n = Math.min(4, Math.max(1, Math.round(n)));
+      n = Math.min(3, Math.max(2, Math.round(n)));
       if (!silent) texts = texts.slice(0, n);
       return {
         texts: silent ? [] : texts,
@@ -1060,11 +1061,19 @@ window.DA_RELAY = (function () {
     appendMsg();
   }
 
+  /* 动作按钮在 TA 说话期间锁住，避免两条消息叠在一起 */
+  function setActsDisabled(v) {
+    var bar = $('#chatActs');
+    if (!bar) return;
+    [].slice.call(bar.querySelectorAll('.rl-act')).forEach(function (b) { b.disabled = !!v; });
+  }
+
   /* 播放一整轮：第一条之前保持 9～11 秒的等待，之后按牌意决定的条数连发。
      done 收到 {silent, count, nudge}，调用方据此决定是否退费。 */
   function playReply(result, started, pace, done) {
     var items = (result && result.items) || [];
     var meta = (result && result.meta) || {};
+    setActsDisabled(true);
     if (meta.nudge) showNudge();
     var wait = Math.max(700, pace - (Date.now() - started));
     var tTyping = setTimeout(showTyping, Math.floor(wait * 0.32));
@@ -1077,6 +1086,7 @@ window.DA_RELAY = (function () {
       hideTyping();
       if (!items.length) {
         setChatState(meta.nudge ? '已读' : '信号稳定');
+        setActsDisabled(false);
         done && done({ silent: true, nudge: !!meta.nudge });
         return;
       }
@@ -1084,6 +1094,7 @@ window.DA_RELAY = (function () {
       function next() {
         if (i >= items.length) {
           setChatState('信号稳定');
+          setActsDisabled(false);
           done && done({ silent: false, count: items.length });
           return;
         }
@@ -1096,6 +1107,7 @@ window.DA_RELAY = (function () {
           setTimeout(next, betweenPace());
         } else {
           setChatState('信号稳定');
+          setActsDisabled(false);
           done && done({ silent: false, count: items.length });
         }
       }
@@ -1122,6 +1134,7 @@ window.DA_RELAY = (function () {
     }).catch(function () {
       hideTyping();
       state.busy = false;
+      setActsDisabled(false);
     });
   }
   function startProactive() {
@@ -1179,6 +1192,7 @@ window.DA_RELAY = (function () {
       clearTimeout(readTimer);
       hideTyping();
       state.busy = false;
+      setActsDisabled(false);
       /* 把原始错误留一份到云端：下次再有人失败，直接查库就知道原因 */
       try {
         var cc = window.DA_USERCODE && DA_USERCODE.client && DA_USERCODE.client();
@@ -1233,6 +1247,7 @@ window.DA_RELAY = (function () {
       clearTimeout(readTimer);
       hideTyping();
       state.busy = false;
+      setActsDisabled(false);
       /* 把原始错误留一份到云端：下次再有人失败，直接查库就知道原因 */
       try {
         var cc = window.DA_USERCODE && DA_USERCODE.client && DA_USERCODE.client();
@@ -1328,6 +1343,14 @@ window.DA_RELAY = (function () {
       location.href = DA_LINK ? DA_LINK.fix('relay.html') : 'relay.html';
     });
     $('#chatSend').addEventListener('click', function () { sendMsg($('#chatInput').value); });
+    var acts = $('#chatActs');
+    if (acts) acts.addEventListener('click', function (e) {
+      var b = e.target.closest && e.target.closest('.rl-act');
+      if (!b) return;
+      if (state.busy) { toast('等 TA 说完这一句'); return; }
+      SND.hover();
+      sendMsg(b.getAttribute('data-action') || '');
+    });
     $('#chatRetry').addEventListener('click', retrySend);
     if ($('#rlQuota')) $('#rlQuota').addEventListener('click', openGate);
     if ($('#rlGateRedeem')) $('#rlGateRedeem').addEventListener('click', doRedeem);
