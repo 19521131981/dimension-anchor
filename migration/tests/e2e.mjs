@@ -13,7 +13,7 @@ process.env.SMS_PROVIDER = 'mock';
 process.env.EMAIL_PROVIDER = 'mock';
 process.env.ALLOW_MOCK_OTP = 'true';
 
-const L = await import('../../api/da-lib.mjs');
+const L = await import('../../lib/da-lib.js');
 const { default: daV2 } = await import('../../api/da-v2.js');
 
 const phone = '+86 139' + String(crypto.randomInt(10000000, 99999999));

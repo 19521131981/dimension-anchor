@@ -4,7 +4,7 @@
 const {
   json, bad, env, sql, one, many, bearer, verifyJwt, requireUser,
   authSend, authVerify, callRpc, tableQuery, audit, sessionFor
-} = require('./da-lib.js');
+} = require('../lib/da-lib.js');
 
 async function handler(req) {
   if (req.method === 'OPTIONS') return json({ ok: true }, 204);

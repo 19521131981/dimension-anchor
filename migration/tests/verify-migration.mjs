@@ -9,7 +9,7 @@ import process from 'node:process';
 
 if (!process.env.DATABASE_URL) { console.error('缺少 DATABASE_URL'); process.exit(2); }
 const DIR = process.env.LEGACY_EXPORT_DIR || '/Users/Admin/WorkBuddy/2026-11-07-15-18-14/migration/legacy-export';
-const L = await import('../../api/da-lib.mjs');
+const L = await import('../../lib/da-lib.js');
 
 function csv(name) {
   const p = path.join(DIR, name + '.csv');

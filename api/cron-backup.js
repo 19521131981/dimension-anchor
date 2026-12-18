@@ -1,7 +1,7 @@
 /* 每日自动备份：把核心表打包成 JSON，发送到 BACKUP_WEBHOOK_URL。
    未配置外部存储时只写审计日志（至少能发现备份任务是否在跑）。
    Vercel Cron 会用 Authorization: Bearer $CRON_SECRET 调用。 */
-const { json, bad, env, sql, audit } = require('./da-lib.js');
+const { json, bad, env, sql, audit } = require('../lib/da-lib.js');
 
 const TABLES = ['da_users', 'da_user_codes', 'da_quota', 'da_code_grants', 'da_code_grant_claims', 'da_config', 'letters'];
 

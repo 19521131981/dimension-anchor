@@ -6,7 +6,7 @@ process.env.OTP_SECRET = process.env.OTP_SECRET || 'unit-otp-secret';
 process.env.WEBHOOK_SECRET = process.env.WEBHOOK_SECRET || 'unit-webhook-secret';
 process.env.DATABASE_URL = process.env.DATABASE_URL || 'postgresql://u:p@localhost/db';
 
-const L = await import('../../api/da-lib.mjs');
+const L = await import('../../lib/da-lib.js');
 
 let passed = 0;
 function t(name, fn) { fn(); passed++; console.log('✓', name); }
