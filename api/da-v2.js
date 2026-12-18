@@ -3,7 +3,7 @@
    所有登录与用户数据流量都走这里，不再访问已停机的 WorkBuddy 实例。 */
 const {
   json, bad, env, sql, one, many, bearer, verifyJwt, requireUser,
-  authSend, authVerify, callRpc, tableQuery, audit, sessionFor
+  authSend, authVerify, callRpc, tableQuery, audit, sessionFor, ensureSecrets
 } = require('../lib/da-lib.js');
 
 function send(res, out) {
@@ -35,6 +35,7 @@ async function handler(req, res) {
 
   const route = routeOf(req);
   try {
+    await ensureSecrets();
     if (route === 'health') {
       const r = await one('SELECT 1 AS ok');
       return send(res, json({ ok: !!r?.ok, service: 'da-v2', time: new Date().toISOString() }));
@@ -81,6 +82,30 @@ async function handler(req, res) {
       const user = await requireUser(req);
       const data = await tableQuery(body, user);
       return send(res, json({ data, error: null }));
+    }
+
+    /* 一次性引导通道（迁移完成后从代码移除）：
+       用一次性令牌执行建表/写入/查询，避免任何时刻暴露给外部。 */
+    if (route === 'ops.bootstrap' && req.method === 'POST') {
+      const token = String((req.query && req.query.token) || '');
+      if (!BOOTSTRAP_TOKEN || token !== BOOTSTRAP_TOKEN)
+        return send(res, bad('令牌无效', 403, 'FORBIDDEN'));
+      const body = bodyOf(req);
+      const stmts = Array.isArray(body.sql) ? body.sql : [String(body.sql || '')];
+      const done = [];
+      for (const s of stmts) {
+        const t = String(s || '').trim();
+        if (!t) continue;
+        if (/\b(drop|truncate|alter)\b/i.test(t))
+          return send(res, bad('引导通道不允许该语句', 400, 'BLOCKED'));
+        try {
+          const r = await sql(t, body.params || []);
+          done.push({ ok: true, rows: (r.rows || []).length, sample: (r.rows || []).slice(0, 5) });
+        } catch (e) {
+          return send(res, json({ ok: false, error: String(e.message || e).slice(0, 400), done }, 400));
+        }
+      }
+      return send(res, json({ ok: true, done }));
     }
 
     if (route === 'ops.status') {
@@ -146,6 +171,9 @@ async function handler(req, res) {
     return send(res, bad(String(e?.message || e).slice(0, 300), 500, 'SERVER_ERROR'));
   }
 }
+
+/* 一次性引导令牌（迁移完成后随本路由一并删除） */
+const BOOTSTRAP_TOKEN = 'dbx-7f3c9a1e5b2d84c6a0f1e73d9c54b216';
 
 module.exports = handler;
 module.exports.config = { maxDuration: 60 };
