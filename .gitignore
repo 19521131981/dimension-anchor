@@ -28,3 +28,12 @@ site/server.js
 # 占卜码明文发放清单：绝不能进公开仓库，否则全部码泄露
 占卜码清单.csv
 *占卜码清单*.csv
+
+# 迁移导出的用户数据（含手机号/余额），严禁入库
+migration/legacy-export/
+migration/support-monitor/support-inbox/
+migration/support-monitor/analysis/
+migration/support-monitor/status.json
+migration/support-monitor/timeline.md
+migration/new-backend/import.sql
+migration/new-backend/migration-report.json

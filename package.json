@@ -1,0 +1,13 @@
+{
+  "name": "dimension-anchor",
+  "private": true,
+  "version": "1.0.0",
+  "description": "DIMENSION ANCHOR — 站点与独立登录后端（Vercel）",
+  "scripts": {
+    "test": "node migration/tests/unit.mjs",
+    "test:e2e": "node migration/tests/e2e.mjs",
+    "export:legacy": "node migration/export/export-all.mjs",
+    "import:legacy": "node migration/new-backend/import-legacy.mjs"
+  },
+  "engines": { "node": ">=20" }
+}

@@ -1,0 +1,556 @@
+/* DIMENSION ANCHOR · 新后端公共库（Vercel Serverless）
+   零第三方依赖：Neon/Supabase HTTP SQL + node:crypto。
+   只负责登录、鉴权、用户数据；不读写已停机的 WorkBuddy 实例。 */
+import crypto from 'node:crypto';
+
+export const json = (body, status = 200, extra = {}) =>
+  new Response(JSON.stringify(body), {
+    status,
+    headers: {
+      'content-type': 'application/json; charset=utf-8',
+      'cache-control': 'no-store',
+      'access-control-allow-origin': '*',
+      'access-control-allow-headers': 'authorization,content-type,x-device-id,x-webhook-signature,x-signature',
+      'access-control-allow-methods': 'GET,POST,OPTIONS',
+      ...extra
+    }
+  });
+
+export const bad = (message, status = 400, code = '') =>
+  json({ ok: false, error: code || 'BAD_REQUEST', message }, status);
+
+export function env(name, fallback = '') {
+  return String(process.env[name] ?? fallback).trim();
+}
+
+/* ── Neon / Supabase HTTP SQL ─────────────────────────────────── */
+function dbConfig() {
+  const u = new URL(env('DATABASE_URL'));
+  const user = decodeURIComponent(u.username);
+  const pass = decodeURIComponent(u.password);
+  const endpoint = u.hostname.includes('neon.tech')
+    ? 'https://' + u.hostname + '/sql'
+    : u.origin + '/sql';
+  return { endpoint, auth: 'Basic ' + Buffer.from(user + ':' + pass).toString('base64') };
+}
+
+export async function sql(query, params = []) {
+  const cfg = dbConfig();
+  const res = await fetch(cfg.endpoint, {
+    method: 'POST',
+    headers: { authorization: cfg.auth, 'content-type': 'application/json' },
+    body: JSON.stringify({ query, params })
+  });
+  const text = await res.text();
+  if (!res.ok) throw new Error('DB_' + res.status + ': ' + text.slice(0, 300));
+  let out;
+  try { out = JSON.parse(text); } catch { throw new Error('DB_BAD_JSON: ' + text.slice(0, 200)); }
+  if (out.error || out.message && !out.rows) throw new Error('DB_ERROR: ' + JSON.stringify(out).slice(0, 300));
+  return out;
+}
+export const one = async (q, p = []) => (await sql(q, p)).rows?.[0] || null;
+export const many = async (q, p = []) => (await sql(q, p)).rows || [];
+
+/* ── 规范化 ───────────────────────────────────────────────────── */
+export function normPhone(v) {
+  let d = String(v || '').replace(/\D/g, '');
+  if (!d) return '';
+  if (d.startsWith('0086')) d = d.slice(4);
+  if (d.length === 13 && d.startsWith('86')) return '+86 ' + d.slice(2);
+  if (d.length === 11 && d.startsWith('1')) return '+86 ' + d;
+  return '+' + d;
+}
+export function normCode(v) {
+  let c = String(v || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+  if (c.startsWith('DA')) c = c.slice(2);
+  return c.slice(0, 6);
+}
+export function normEmail(v) { return String(v || '').trim().toLowerCase(); }
+export function validPhone(p) { return /^\+86 1\d{10}$/.test(p || ''); }
+export function validEmail(e) { return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e || ''); }
+
+/* ── JWT（HS256，无依赖） ─────────────────────────────────────── */
+function b64u(buf) { return Buffer.from(buf).toString('base64').replace(/=/g, '').replace(/\+/g, '-').replace(/\//g, '_'); }
+function unb64u(s) { return Buffer.from(String(s).replace(/-/g, '+').replace(/_/g, '/'), 'base64'); }
+function jwtSecret() {
+  const s = env('JWT_SECRET');
+  if (!s) throw new Error('缺少 JWT_SECRET');
+  return s;
+}
+export function signJwt(payload, ttlSeconds) {
+  const now = Math.floor(Date.now() / 1000);
+  const head = b64u(JSON.stringify({ alg: 'HS256', typ: 'JWT' }));
+  const body = b64u(JSON.stringify({ ...payload, iat: now, exp: now + ttlSeconds }));
+  const sig = b64u(crypto.createHmac('sha256', jwtSecret()).update(head + '.' + body).digest());
+  return head + '.' + body + '.' + sig;
+}
+export function verifyJwt(token, type = 'access') {
+  try {
+    const parts = String(token || '').split('.');
+    if (parts.length !== 3) return null;
+    const want = b64u(crypto.createHmac('sha256', jwtSecret()).update(parts[0] + '.' + parts[1]).digest());
+    const a = Buffer.from(parts[2]), b = Buffer.from(want);
+    if (a.length !== b.length || !crypto.timingSafeEqual(a, b)) return null;
+    const p = JSON.parse(unb64u(parts[1]).toString('utf8'));
+    if (!p.exp || p.exp < Math.floor(Date.now() / 1000)) return null;
+    if (type === 'refresh' && p.typ !== 'refresh') return null;
+    if (type === 'access' && p.typ === 'refresh') return null;
+    return p;
+  } catch { return null; }
+}
+export function bearer(req) {
+  const h = req.headers.get('authorization') || '';
+  return h.startsWith('Bearer ') ? h.slice(7) : '';
+}
+export async function requireUser(req) {
+  const p = verifyJwt(bearer(req));
+  if (!p || !p.sub) return null;
+  return one('SELECT id, phone, email, status FROM da_users WHERE id=$1', [p.sub]);
+}
+
+/* ── 验证码 ───────────────────────────────────────────────────── */
+export function otpCode() { return String(crypto.randomInt(0, 1000000)).padStart(6, '0'); }
+export function otpHash(code, challengeId) {
+  return crypto.createHmac('sha256', env('OTP_SECRET', env('JWT_SECRET', 'da-otp')))
+    .update(challengeId + ':' + code).digest('hex');
+}
+export function newId() { return crypto.randomBytes(18).toString('base64url'); }
+
+async function tencentSms(phone, code) {
+  const sid = env('TENCENT_SMS_SECRET_ID'), key = env('TENCENT_SMS_SECRET_KEY');
+  const app = env('TENCENT_SMS_SDK_APP_ID'), tpl = env('TENCENT_SMS_TEMPLATE_ID');
+  const sign = env('TENCENT_SMS_SIGN_NAME', '维度锚点');
+  const region = env('TENCENT_SMS_REGION', 'ap-guangzhou');
+  if (!sid || !key || !app || !tpl) throw new Error('短信服务未配置');
+  const service = 'sms', host = 'sms.tencentcloudapi.com', version = '2019-08-23', action = 'SendSms';
+  const now = Math.floor(Date.now() / 1000), date = new Date(now * 1000).toISOString().slice(0, 10);
+  const payload = JSON.stringify({
+    PhoneNumberSet: [phone.replace('+86 ', '')], SmsSdkAppId: app, SignName: sign,
+    TemplateId: tpl, TemplateParamSet: [code]
+  });
+  const h = (s) => crypto.createHash('sha256').update(s).digest('hex');
+  const hmac = (k, s) => crypto.createHmac('sha256', k).update(s).digest();
+  const canonical = 'POST\n' + version + '\n' + region + '\n' + service + '\n' + 'tc3_request\n' + date + '\n' + h(payload);
+  const scope = date + '/' + service + '/tc3_request';
+  const auth = 'TC3-HMAC-SHA256 Credential=' + sid + '/' + scope +
+    ', SignedHeaders=content-type;host, Signature=' +
+    Buffer.from(hmac(hmac(hmac(hmac(('TC3' + key), date), region), service), 'tc3_request'), canonical).toString('hex');
+  const res = await fetch('https://' + host, {
+    method: 'POST',
+    headers: { authorization: auth, 'content-type': 'application/json', host, 'x-tc-action': action, 'x-tc-timestamp': String(now), 'x-tc-version': version, 'x-tc-region': region },
+    body: payload
+  });
+  const out = await res.json().catch(() => ({}));
+  if (!res.ok || out.Response?.Error) throw new Error('短信发送失败: ' + (out.Response?.Error?.Message || res.status));
+}
+
+async function resendEmail(to, code) {
+  const key = env('RESEND_API_KEY'), from = env('EMAIL_FROM');
+  if (!key || !from) throw new Error('邮件服务未配置');
+  const res = await fetch('https://api.resend.com/emails', {
+    method: 'POST',
+    headers: { authorization: 'Bearer ' + key, 'content-type': 'application/json' },
+    body: JSON.stringify({ from, to, subject: '维度锚点 · 登录验证码', text: '你的验证码是 ' + code + '，10 分钟内有效。' })
+  });
+  if (!res.ok) throw new Error('邮件发送失败: ' + res.status);
+}
+
+export async function deliverCode(channel, target, code) {
+  const provider = env(channel === 'phone' ? 'SMS_PROVIDER' : 'EMAIL_PROVIDER', 'tencent');
+  if (provider === 'mock') {
+    if (env('ALLOW_MOCK_OTP') !== 'true') throw new Error('测试通道未开放');
+    return { mockCode: code };
+  }
+  if (channel === 'phone') await tencentSms(target, code);
+  else await resendEmail(target, code);
+  return {};
+}
+
+export async function audit(event, detail = {}, level = 'info') {
+  try {
+    await sql('INSERT INTO da_audit_logs(level,event,detail) VALUES($1,$2,$3::jsonb)', [level, event, JSON.stringify(detail)]);
+  } catch (e) { console.error('audit failed', e.message); }
+}
+
+/* ── 用户与编码 ───────────────────────────────────────────────── */
+async function makeCode() {
+  const alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+  for (let i = 0; i < 12; i++) {
+    let c = '';
+    for (let j = 0; j < 6; j++) c += alphabet[crypto.randomInt(alphabet.length)];
+    const exists = await one('SELECT 1 FROM da_user_codes WHERE code=$1', [c]);
+    if (!exists) return c;
+  }
+  throw new Error('编码生成失败');
+}
+
+async function ensureUser(channel, target) {
+  const col = channel === 'phone' ? 'phone' : 'email';
+  let u = await one('SELECT id, phone, email, status FROM da_users WHERE ' + col + '=$1', [target]);
+  if (!u) {
+    const id = 'da_' + crypto.randomBytes(12).toString('hex');
+    await sql('INSERT INTO da_users(id,phone,email,status,created_at) VALUES($1,$2,$3,$4,now()) ON CONFLICT DO NOTHING',
+      [id, channel === 'phone' ? target : null, channel === 'email' ? target : null, 'active']);
+    u = await one('SELECT id, phone, email, status FROM da_users WHERE id=$1', [id]);
+  }
+  const code = await one('SELECT code FROM da_user_codes WHERE owner_id=$1', [u.id]);
+  if (!code) {
+    const c = await makeCode();
+    await sql('INSERT INTO da_user_codes(owner_id,code) VALUES($1,$2) ON CONFLICT (owner_id) DO NOTHING', [u.id, c]);
+  }
+  await sql('INSERT INTO da_quota(owner_id,free_left,paid_left,chat_count) VALUES($1,1,0,0) ON CONFLICT (owner_id) DO NOTHING', [u.id]);
+  return { ...u, status: u.status || 'active' };
+}
+
+export function sessionFor(u) {
+  const access = signJwt({ sub: u.id, typ: 'access', phone: u.phone || '', email: u.email || '' }, 3600);
+  const refresh = signJwt({ sub: u.id, typ: 'refresh' }, 30 * 86400);
+  return {
+    access_token: access, refresh_token: refresh, expires_in: 3600,
+    sub: u.id, phone_number: u.phone || '', email: u.email || '',
+    is_anonymous: false, name: u.phone ? u.phone.replace(/(\d{3})\d{4}(\d{4})/, '$1****$2') : (u.email || '').split('@')[0],
+    avatar_url: '', user_metadata: {}
+  };
+}
+
+export async function authSend(body) {
+  const channel = body.channel === 'email' ? 'email' : 'phone';
+  let target = channel === 'phone' ? normPhone(body.target || body.phone) : normEmail(body.target || body.email);
+  if ((channel === 'phone' && !validPhone(target)) || (channel === 'email' && !validEmail(target)))
+    return bad('号码或邮箱格式不对', 400, 'INVALID_TARGET');
+  const recent = await one('SELECT created_at FROM da_otp WHERE channel=$1 AND target=$2 AND consumed_at IS NULL ORDER BY created_at DESC LIMIT 1', [channel, target]);
+  if (recent && Date.now() - new Date(recent.created_at).getTime() < 60000)
+    return bad('发送太频繁，请一分钟后再试', 429, 'RATE_LIMITED');
+  const code = otpCode();
+  const id = newId();
+  await sql('INSERT INTO da_otp(challenge_id,channel,target,code_hash,expires_at) VALUES($1,$2,$3,$4,now()+interval \'10 minutes\')',
+    [id, channel, target, otpHash(code, id)]);
+  let delivered;
+  try { delivered = await deliverCode(channel, target, code); }
+  catch (e) {
+    await sql('DELETE FROM da_otp WHERE challenge_id=$1', [id]);
+    return bad(e.message || '验证码发送失败', 502, 'DELIVERY_FAILED');
+  }
+  const exists = await one('SELECT id FROM da_users WHERE ' + (channel === 'phone' ? 'phone' : 'email') + '=$1', [target]);
+  return json({
+    ok: true, verification_id: id, is_user: !!exists, channel,
+    ...(env('ALLOW_MOCK_OTP') === 'true' && delivered.mockCode ? { dev_code: delivered.mockCode } : {})
+  });
+}
+
+export async function authVerify(body) {
+  const id = String(body.verificationId || body.verification_id || '');
+  const token = String(body.token || body.verification_code || '').replace(/\D/g, '');
+  if (!id || token.length < 4) return bad('验证码不完整', 400, 'INVALID_CODE');
+  const row = await one('SELECT * FROM da_otp WHERE challenge_id=$1', [id]);
+  if (!row || row.consumed_at || new Date(row.expires_at).getTime() < Date.now())
+    return bad('验证码已过期，请重新获取', 400, 'EXPIRED');
+  if (Number(row.attempts) >= 8 || otpHash(token, id) !== row.code_hash) {
+    await sql('UPDATE da_otp SET attempts=attempts+1 WHERE challenge_id=$1', [id]);
+    return bad('验证码不正确，再核对一下', 400, 'WRONG_CODE');
+  }
+  const consumed = await one('UPDATE da_otp SET consumed_at=now() WHERE challenge_id=$1 AND consumed_at IS NULL RETURNING challenge_id', [id]);
+  if (!consumed) return bad('验证码已使用，请重新获取', 400, 'USED');
+  const u = await ensureUser(row.channel, row.target);
+  await sql('UPDATE da_users SET last_login=now() WHERE id=$1', [u.id]);
+  await audit('login', { uid: u.id, channel: row.channel });
+  return json({ ok: true, ...sessionFor(u) });
+}
+
+/* ── Webhook 资产入账 ─────────────────────────────────────────── */
+function verifySignature(raw, headers) {
+  const secret = env('WEBHOOK_SECRET');
+  if (!secret) return !env('ALLOW_UNSIGNED_WEBHOOK');
+  const sig = headers.get('x-webhook-signature') || headers.get('x-signature') || headers.get('x-workbuddy-signature') || '';
+  const hex = String(sig).replace(/^sha256=/i, '').trim();
+  const want = crypto.createHmac('sha256', secret).update(raw).digest('hex');
+  return hex.length === want.length && crypto.timingSafeEqual(Buffer.from(hex), Buffer.from(want));
+}
+
+export async function applyPayment(payload) {
+  const eventId = String(payload.event_id || payload.id || payload.order_id || '');
+  if (!eventId) throw new Error('webhook 缺少 event_id');
+  const phone = normPhone(payload.phone || payload.phone_number || '');
+  const code = normCode(payload.code || payload.user_code || '');
+  const uses = Math.max(0, Math.floor(Number(payload.uses ?? payload.times ?? 0)));
+  if (!phone && !code) throw new Error('webhook 缺少手机号或用户编码');
+  if (!uses) throw new Error('webhook 次数无效');
+  let uid = null;
+  if (phone) uid = (await one('SELECT id FROM da_users WHERE phone=$1', [phone]))?.id || null;
+  if (!uid && code) uid = (await one('SELECT owner_id AS id FROM da_user_codes WHERE code=$1', [code]))?.id || null;
+  if (!uid) throw new Error('找不到对应用户：' + (phone || code));
+
+  const result = await one(`
+    WITH ins AS (
+      INSERT INTO da_webhook_events(event_id,payload) VALUES($1,$2::jsonb)
+      ON CONFLICT (event_id) DO NOTHING RETURNING event_id
+    ), upd AS (
+      UPDATE da_quota SET paid_left=paid_left+$3, updated_at=now()
+      WHERE owner_id=$4 AND EXISTS (SELECT 1 FROM ins) RETURNING paid_left
+    )
+    SELECT (SELECT count(*) FROM ins) AS inserted, (SELECT paid_left FROM upd) AS paid_left`,
+    [eventId, JSON.stringify(payload), uses, uid]);
+  await audit('webhook_payment', { event_id: eventId, uid, uses, inserted: Number(result?.inserted || 0) }, 'info');
+  return { ok: true, duplicated: Number(result?.inserted || 0) === 0, uid, uses, paid_left: result?.paid_left ?? null };
+}
+
+export async function handleWebhook(req) {
+  const raw = await req.text();
+  if (!verifySignature(raw, req.headers)) return bad('签名校验失败', 401, 'BAD_SIGNATURE');
+  let payload;
+  try { payload = JSON.parse(raw); } catch { return bad('请求体不是 JSON', 400, 'BAD_JSON'); }
+  try { return json(await applyPayment(payload)); }
+  catch (e) { await audit('webhook_error', { message: e.message }, 'error'); return bad(e.message, 400, 'WEBHOOK_ERROR'); }
+}
+
+/* ── RPC 分发 ─────────────────────────────────────────────────── */
+async function isAdmin(uid) {
+  if (!uid) return false;
+  if ((env('ADMIN_UIDS') || '').split(',').map(s => s.trim()).filter(Boolean).includes(uid)) return true;
+  return !!(await one('SELECT 1 FROM da_admins WHERE id=$1', [uid]));
+}
+
+export async function callRpc(name, args, user) {
+  const uid = user?.id || '';
+  const a = args || {};
+  switch (name) {
+    case 'da_pay_config_get': {
+      const rows = await many("SELECT key,value FROM da_config WHERE key IN ('pay_qr','pay_wechat')");
+      const cfg = {};
+      for (const r of rows) {
+        let v = r.value;
+        try { v = JSON.parse(v); } catch {}
+        if (typeof v === 'string') cfg[r.key === 'pay_qr' ? 'qr' : 'wechat'] = v;
+        else if (v && typeof v === 'object') Object.assign(cfg, v);
+      }
+      return { qr: cfg.qr || '/assets/media/pay-qr.webp', wechat: cfg.wechat || env('PAY_WECHAT', 'yefei_liang') };
+    }
+    case 'da_q_get': {
+      if (!uid) return null;
+      await sql('INSERT INTO da_quota(owner_id) VALUES($1) ON CONFLICT (owner_id) DO NOTHING', [uid]);
+      const q = await one('SELECT free_left,paid_left,chat_count FROM da_quota WHERE owner_id=$1', [uid]);
+      return { ok: true, free_left: q.free_left, paid_left: q.paid_left, chat_count: q.chat_count };
+    }
+    case 'da_my_code': {
+      if (!uid) return null;
+      let row = await one('SELECT code FROM da_user_codes WHERE owner_id=$1', [uid]);
+      if (!row) {
+        const c = await makeCode();
+        await sql('INSERT INTO da_user_codes(owner_id,code) VALUES($1,$2) ON CONFLICT (owner_id) DO NOTHING', [uid, c]);
+        row = { code: c };
+      }
+      return row.code;
+    }
+    case 'da_my_grants': {
+      if (!uid) return [];
+      return many(`SELECT g.id,g.code,g.uses,g.note,g.batch,g.created_at
+        FROM da_code_grants g JOIN da_user_codes c ON c.code=g.code AND c.owner_id=$1
+        WHERE NOT EXISTS (SELECT 1 FROM da_code_grant_claims cl WHERE cl.grant_id=g.id AND cl.owner_id=$1)
+        ORDER BY g.id`, [uid]);
+    }
+    case 'da_claim_grant': {
+      if (!uid) return 0;
+      const id = Number(a.p_id || 0);
+      if (!id) return 0;
+      const r = await one(`WITH ins AS (
+          INSERT INTO da_code_grant_claims(grant_id,owner_id) SELECT $1,$2
+          WHERE EXISTS (SELECT 1 FROM da_code_grants g JOIN da_user_codes c ON c.code=g.code AND c.owner_id=$2 WHERE g.id=$1)
+          ON CONFLICT DO NOTHING RETURNING grant_id
+        ), upd AS (
+          UPDATE da_quota SET paid_left=paid_left+(SELECT uses FROM da_code_grants WHERE id=$1),updated_at=now()
+          WHERE owner_id=$2 AND EXISTS (SELECT 1 FROM ins) RETURNING paid_left
+        ) SELECT (SELECT count(*) FROM ins) AS claimed, (SELECT coalesce(uses,0) FROM da_code_grants WHERE id=$1) AS uses`, [id, uid]);
+      await audit('grant_claim', { uid, grant_id: id, claimed: Number(r?.claimed || 0) });
+      return Number(r?.claimed || 0) ? Number(r.uses || 0) : 0;
+    }
+    case 'da_my_message': {
+      if (!uid) return null;
+      const c = await one('SELECT code FROM da_user_codes WHERE owner_id=$1', [uid]);
+      if (!c) return null;
+      const row = await one('SELECT value FROM da_config WHERE key=$1', ['user_message:' + c.code]);
+      if (!row?.value) return null;
+      try { return JSON.parse(row.value); } catch { return null; }
+    }
+    case 'da_err_log': {
+      await sql('INSERT INTO da_err(owner_id,message,payload) VALUES($1,$2,$3::jsonb)',
+        [uid || null, String(a.message || '').slice(0, 500), JSON.stringify(a)]);
+      return true;
+    }
+    case 'da_premium_status': return { tier: 'free', active: false };
+    case 'da_is_admin': return await isAdmin(uid);
+    case 'da_admin_claim': {
+      if (!uid) return false;
+      if (String(a.p_secret || '') !== env('ADMIN_SECRET') || !env('ADMIN_SECRET')) return false;
+      await sql('INSERT INTO da_admins(id) VALUES($1) ON CONFLICT DO NOTHING', [uid]);
+      return true;
+    }
+    case 'da_admin_grant_stats': {
+      if (!await isAdmin(uid)) return null;
+      const r = await one('SELECT count(*)::int AS grants, coalesce(sum(uses),0)::int AS uses FROM da_code_grants');
+      return r;
+    }
+    case 'da_admin_code_grants': {
+      if (!await isAdmin(uid)) return null;
+      const lines = String(a.p_lines || '').split(/\r?\n/).map(s => s.trim()).filter(Boolean);
+      let ok = 0;
+      for (const line of lines) {
+        const m = line.match(/([A-Za-z0-9-]{6,10})[\s:：]*(\d+)\s*次?/i);
+        if (!m) continue;
+        const code = normCode(m[1]), uses = Number(m[2]);
+        if (!code || !uses) continue;
+        await sql('INSERT INTO da_code_grants(code,uses,note,batch,granted_by) VALUES($1,$2,$3,$4,$5)',
+          [code, uses, line, String(a.p_batch || ''), uid]);
+        ok++;
+      }
+      return { ok, granted: ok, lines: lines.length };
+    }
+    case 'da_admin_pay_config_set': {
+      if (!await isAdmin(uid)) return false;
+      for (const [k, v] of [['pay_qr', a.qr], ['pay_wechat', a.wechat]]) {
+        if (v) await sql('INSERT INTO da_config(key,value,updated_at) VALUES($1,$2,now()) ON CONFLICT (key) DO UPDATE SET value=EXCLUDED.value,updated_at=now()', [k, String(v)]);
+      }
+      return true;
+    }
+    case 'da_q_give': case 'da_q_take': case 'da_q_set': {
+      if (!await isAdmin(uid)) return null;
+      const target = String(a.p_uid || a.uid || '');
+      if (!target) return null;
+      const free = Number(a.p_free || 0), paid = Number(a.p_paid || 0);
+      await sql('INSERT INTO da_quota(owner_id) VALUES($1) ON CONFLICT DO NOTHING', [target]);
+      if (name === 'da_q_set') await sql('UPDATE da_quota SET free_left=$2,paid_left=$3,updated_at=now() WHERE owner_id=$1', [target, free, paid]);
+      else {
+        const sign = name === 'da_q_give' ? 1 : -1;
+        await sql('UPDATE da_quota SET free_left=greatest(0,free_left+$2),paid_left=greatest(0,paid_left+$3),updated_at=now() WHERE owner_id=$1',
+          [target, sign * free, sign * paid]);
+      }
+      return callRpc('da_q_get', {}, { id: target });
+    }
+    case 'da_admin_list_codes': {
+      if (!await isAdmin(uid)) return [];
+      return many('SELECT id,label,hint,max_uses,used_count,expires_at,disabled FROM da_codes ORDER BY id DESC LIMIT 500');
+    }
+    case 'da_admin_disable_code': {
+      if (!await isAdmin(uid)) return false;
+      await sql('UPDATE da_codes SET disabled=$2 WHERE id=$1', [Number(a.p_id || 0), !!a.p_disabled]);
+      return true;
+    }
+    case 'da_admin_redemptions': {
+      if (!await isAdmin(uid)) return [];
+      return many('SELECT * FROM da_redemptions ORDER BY id DESC LIMIT 500');
+    }
+    case 'da_admin_stats': {
+      if (!await isAdmin(uid)) return null;
+      const u = await one('SELECT count(*)::int AS users FROM da_users');
+      const q = await one('SELECT coalesce(sum(free_left),0)::int AS free, coalesce(sum(paid_left),0)::int AS paid FROM da_quota');
+      return { ...u, ...q };
+    }
+    case 'da_redeem_code':
+      return { ok: false, error: 'REDEEM_DISABLED', message: '现在只支持扫码备注或微信转账' };
+    case 'da_ask_authorize': {
+      if (!uid) return null;
+      const ticket = newId();
+      await sql('INSERT INTO da_ask_log(owner_id,ticket,payload) VALUES($1,$2,$3::jsonb)', [uid, ticket, JSON.stringify(a)]);
+      return { ticket, ok: true };
+    }
+    case 'da_ask_consume': {
+      if (!uid) return false;
+      const r = await one('DELETE FROM da_ask_log WHERE owner_id=$1 AND ticket=$2 RETURNING ticket', [uid, String(a.p_ticket || '')]);
+      return !!r;
+    }
+    case 'da_admin_generate_codes': {
+      if (!await isAdmin(uid)) return [];
+      const n = Math.min(500, Math.max(1, Number(a.p_count || 10)));
+      const out = [];
+      for (let i = 0; i < n; i++) {
+        const plain = 'DA-' + Array.from(crypto.randomBytes(4)).map(b => b.toString(16).toUpperCase().padStart(2, '0')).join('');
+        const hash = crypto.createHash('sha256').update(plain).digest('hex');
+        await sql('INSERT INTO da_codes(code_hash,batch_id,label,max_uses) VALUES($1,$2,$3,$4)',
+          [hash, String(a.p_batch || ''), plain, Number(a.p_uses || 1)]);
+        out.push(plain);
+      }
+      return out;
+    }
+    default:
+      return { ok: false, error: 'UNKNOWN_RPC', message: '未知接口：' + name };
+  }
+}
+
+/* ── 表查询（letters / da_backups） ───────────────────────────── */
+const SAFE = /^[A-Za-z_][A-Za-z0-9_]*$/;
+const TABLES = new Set(['letters', 'da_backups', 'da_ask_log', 'da_err']);
+function ident(s) { if (!SAFE.test(String(s))) throw new Error('非法字段'); return String(s); }
+function value(v) {
+  if (v === null || v === undefined) return null;
+  if (typeof v === 'object') return JSON.stringify(v);
+  return v;
+}
+function where(filters, user, deviceId, table) {
+  const out = [], params = [];
+  if (table === 'letters') {
+    const nullClaim = (filters || []).some(f => f.col === 'user_id' && f.op === 'is' && f.value === null);
+    if (user && !nullClaim) { out.push('user_id=$' + (params.push(user.id))); }
+    else if (!user) {
+      const dev = (filters || []).find(f => f.col === 'device_id' && f.op === 'eq');
+      if (dev) out.push('device_id=$' + (params.push(dev.value)));
+      else if (deviceId) out.push('device_id=$' + (params.push(deviceId)));
+      else out.push('false');
+    }
+  } else if (user) out.push('owner_id=$' + (params.push(user.id)));
+  for (const f of filters || []) {
+    const c = ident(f.col);
+    if (f.op === 'is') { out.push(c + ' IS ' + (f.value === null ? 'NULL' : 'NOT NULL')); continue; }
+    if (f.op === 'in') {
+      const arr = (Array.isArray(f.value) ? f.value : [f.value]).map(value);
+      if (!arr.length) { out.push('false'); continue; }
+      out.push(c + ' IN (' + arr.map(v => '$' + (params.push(v))).join(',') + ')'); continue;
+    }
+    const op = ({ eq: '=', neq: '<>', gt: '>', gte: '>=', lt: '<', lte: '<=', like: 'LIKE' })[f.op] || '=';
+    out.push(c + ' ' + op + ' $' + (params.push(value(f.value))));
+  }
+  return { clause: out.length ? ' WHERE ' + out.join(' AND ') : '', params };
+}
+
+export async function tableQuery(body, user) {
+  const table = ident(body.table);
+  if (!TABLES.has(table)) throw new Error('不允许访问该表');
+  const deviceId = body.deviceId || '';
+  const op = body.op || 'select';
+  const filters = body.filters || [];
+  const w = where(filters, user, deviceId, table);
+  const params = [...w.params];
+  if (op === 'select') {
+    let q = 'SELECT * FROM ' + table + w.clause;
+    if ((body.order || []).length) {
+      q += ' ORDER BY ' + body.order.map(o => ident(o.col) + (o.desc ? ' DESC' : ' ASC')).join(',');
+    }
+    if (body.limit) { q += ' LIMIT $' + (params.push(Math.min(1000, Number(body.limit) || 300))); }
+    const rows = await many(q, params);
+    return body.maybeSingle ? (rows[0] || null) : rows;
+  }
+  if (op === 'insert') {
+    const rows = Array.isArray(body.rows) ? body.rows : [body.rows || {}];
+    if (!rows.length) return [];
+    if (table === 'letters' && user) rows.forEach(r => { r.user_id = r.user_id || user.id; });
+    const cols = [...new Set(rows.flatMap(r => Object.keys(r)))].map(ident);
+    const vals = [], marks = [];
+    for (const r of rows) {
+      marks.push('(' + cols.map(c => '$' + (params.push(value(r[c])))).join(',') + ')');
+    }
+    const q = 'INSERT INTO ' + table + ' (' + cols.join(',') + ') VALUES ' + marks.join(',') +
+      ' ON CONFLICT (id) DO NOTHING RETURNING *';
+    return many(q, params);
+  }
+  if (op === 'update') {
+    const patch = { ...(body.patch || {}) };
+    delete patch.id;
+    const cols = Object.keys(patch).map(ident);
+    if (!cols.length) return [];
+    const set = cols.map(c => c + '=$' + (params.push(value(patch[c])))).join(',');
+    const q = 'UPDATE ' + table + ' SET ' + set + w.clause + ' RETURNING *';
+    return many(q, params);
+  }
+  if (op === 'delete') {
+    return many('DELETE FROM ' + table + w.clause + ' RETURNING *', params);
+  }
+  throw new Error('未知操作：' + op);
+}
