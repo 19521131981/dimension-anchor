@@ -1,9 +1,9 @@
 /* DIMENSION ANCHOR · 新后端公共库（Vercel Serverless）
    零第三方依赖：Neon/Supabase HTTP SQL + node:crypto。
    只负责登录、鉴权、用户数据；不读写已停机的 WorkBuddy 实例。 */
-import crypto from 'node:crypto';
+const crypto = require('node:crypto');
 
-export const json = (body, status = 200, extra = {}) =>
+const json = (body, status = 200, extra = {}) =>
   new Response(JSON.stringify(body), {
     status,
     headers: {
@@ -16,16 +16,18 @@ export const json = (body, status = 200, extra = {}) =>
     }
   });
 
-export const bad = (message, status = 400, code = '') =>
+const bad = (message, status = 400, code = '') =>
   json({ ok: false, error: code || 'BAD_REQUEST', message }, status);
 
-export function env(name, fallback = '') {
+function env(name, fallback = '') {
   return String(process.env[name] ?? fallback).trim();
 }
 
 /* ── Neon / Supabase HTTP SQL ─────────────────────────────────── */
 function dbConfig() {
-  const u = new URL(env('DATABASE_URL'));
+  const raw = env('DATABASE_URL');
+  if (!raw) throw new Error('缺少 DATABASE_URL（新库连接串未配置）');
+  const u = new URL(raw);
   const user = decodeURIComponent(u.username);
   const pass = decodeURIComponent(u.password);
   const endpoint = u.hostname.includes('neon.tech')
@@ -34,7 +36,7 @@ function dbConfig() {
   return { endpoint, auth: 'Basic ' + Buffer.from(user + ':' + pass).toString('base64') };
 }
 
-export async function sql(query, params = []) {
+async function sql(query, params = []) {
   const cfg = dbConfig();
   const res = await fetch(cfg.endpoint, {
     method: 'POST',
@@ -48,11 +50,11 @@ export async function sql(query, params = []) {
   if (out.error || out.message && !out.rows) throw new Error('DB_ERROR: ' + JSON.stringify(out).slice(0, 300));
   return out;
 }
-export const one = async (q, p = []) => (await sql(q, p)).rows?.[0] || null;
-export const many = async (q, p = []) => (await sql(q, p)).rows || [];
+const one = async (q, p = []) => (await sql(q, p)).rows?.[0] || null;
+const many = async (q, p = []) => (await sql(q, p)).rows || [];
 
 /* ── 规范化 ───────────────────────────────────────────────────── */
-export function normPhone(v) {
+function normPhone(v) {
   let d = String(v || '').replace(/\D/g, '');
   if (!d) return '';
   if (d.startsWith('0086')) d = d.slice(4);
@@ -60,14 +62,14 @@ export function normPhone(v) {
   if (d.length === 11 && d.startsWith('1')) return '+86 ' + d;
   return '+' + d;
 }
-export function normCode(v) {
+function normCode(v) {
   let c = String(v || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
   if (c.startsWith('DA')) c = c.slice(2);
   return c.slice(0, 6);
 }
-export function normEmail(v) { return String(v || '').trim().toLowerCase(); }
-export function validPhone(p) { return /^\+86 1\d{10}$/.test(p || ''); }
-export function validEmail(e) { return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e || ''); }
+function normEmail(v) { return String(v || '').trim().toLowerCase(); }
+function validPhone(p) { return /^\+86 1\d{10}$/.test(p || ''); }
+function validEmail(e) { return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e || ''); }
 
 /* ── JWT（HS256，无依赖） ─────────────────────────────────────── */
 function b64u(buf) { return Buffer.from(buf).toString('base64').replace(/=/g, '').replace(/\+/g, '-').replace(/\//g, '_'); }
@@ -77,14 +79,14 @@ function jwtSecret() {
   if (!s) throw new Error('缺少 JWT_SECRET');
   return s;
 }
-export function signJwt(payload, ttlSeconds) {
+function signJwt(payload, ttlSeconds) {
   const now = Math.floor(Date.now() / 1000);
   const head = b64u(JSON.stringify({ alg: 'HS256', typ: 'JWT' }));
   const body = b64u(JSON.stringify({ ...payload, iat: now, exp: now + ttlSeconds }));
   const sig = b64u(crypto.createHmac('sha256', jwtSecret()).update(head + '.' + body).digest());
   return head + '.' + body + '.' + sig;
 }
-export function verifyJwt(token, type = 'access') {
+function verifyJwt(token, type = 'access') {
   try {
     const parts = String(token || '').split('.');
     if (parts.length !== 3) return null;
@@ -98,23 +100,23 @@ export function verifyJwt(token, type = 'access') {
     return p;
   } catch { return null; }
 }
-export function bearer(req) {
+function bearer(req) {
   const h = req.headers.get('authorization') || '';
   return h.startsWith('Bearer ') ? h.slice(7) : '';
 }
-export async function requireUser(req) {
+async function requireUser(req) {
   const p = verifyJwt(bearer(req));
   if (!p || !p.sub) return null;
   return one('SELECT id, phone, email, status FROM da_users WHERE id=$1', [p.sub]);
 }
 
 /* ── 验证码 ───────────────────────────────────────────────────── */
-export function otpCode() { return String(crypto.randomInt(0, 1000000)).padStart(6, '0'); }
-export function otpHash(code, challengeId) {
+function otpCode() { return String(crypto.randomInt(0, 1000000)).padStart(6, '0'); }
+function otpHash(code, challengeId) {
   return crypto.createHmac('sha256', env('OTP_SECRET', env('JWT_SECRET', 'da-otp')))
     .update(challengeId + ':' + code).digest('hex');
 }
-export function newId() { return crypto.randomBytes(18).toString('base64url'); }
+function newId() { return crypto.randomBytes(18).toString('base64url'); }
 
 async function tencentSms(phone, code) {
   const sid = env('TENCENT_SMS_SECRET_ID'), key = env('TENCENT_SMS_SECRET_KEY');
@@ -155,7 +157,7 @@ async function resendEmail(to, code) {
   if (!res.ok) throw new Error('邮件发送失败: ' + res.status);
 }
 
-export async function deliverCode(channel, target, code) {
+async function deliverCode(channel, target, code) {
   const provider = env(channel === 'phone' ? 'SMS_PROVIDER' : 'EMAIL_PROVIDER', 'tencent');
   if (provider === 'mock') {
     if (env('ALLOW_MOCK_OTP') !== 'true') throw new Error('测试通道未开放');
@@ -166,7 +168,7 @@ export async function deliverCode(channel, target, code) {
   return {};
 }
 
-export async function audit(event, detail = {}, level = 'info') {
+async function audit(event, detail = {}, level = 'info') {
   try {
     await sql('INSERT INTO da_audit_logs(level,event,detail) VALUES($1,$2,$3::jsonb)', [level, event, JSON.stringify(detail)]);
   } catch (e) { console.error('audit failed', e.message); }
@@ -202,7 +204,7 @@ async function ensureUser(channel, target) {
   return { ...u, status: u.status || 'active' };
 }
 
-export function sessionFor(u) {
+function sessionFor(u) {
   const access = signJwt({ sub: u.id, typ: 'access', phone: u.phone || '', email: u.email || '' }, 3600);
   const refresh = signJwt({ sub: u.id, typ: 'refresh' }, 30 * 86400);
   return {
@@ -213,7 +215,7 @@ export function sessionFor(u) {
   };
 }
 
-export async function authSend(body) {
+async function authSend(body) {
   const channel = body.channel === 'email' ? 'email' : 'phone';
   let target = channel === 'phone' ? normPhone(body.target || body.phone) : normEmail(body.target || body.email);
   if ((channel === 'phone' && !validPhone(target)) || (channel === 'email' && !validEmail(target)))
@@ -238,7 +240,7 @@ export async function authSend(body) {
   });
 }
 
-export async function authVerify(body) {
+async function authVerify(body) {
   const id = String(body.verificationId || body.verification_id || '');
   const token = String(body.token || body.verification_code || '').replace(/\D/g, '');
   if (!id || token.length < 4) return bad('验证码不完整', 400, 'INVALID_CODE');
@@ -267,7 +269,7 @@ function verifySignature(raw, headers) {
   return hex.length === want.length && crypto.timingSafeEqual(Buffer.from(hex), Buffer.from(want));
 }
 
-export async function applyPayment(payload) {
+async function applyPayment(payload) {
   const eventId = String(payload.event_id || payload.id || payload.order_id || '');
   if (!eventId) throw new Error('webhook 缺少 event_id');
   const phone = normPhone(payload.phone || payload.phone_number || '');
@@ -294,7 +296,7 @@ export async function applyPayment(payload) {
   return { ok: true, duplicated: Number(result?.inserted || 0) === 0, uid, uses, paid_left: result?.paid_left ?? null };
 }
 
-export async function handleWebhook(req) {
+async function handleWebhook(req) {
   const raw = await req.text();
   if (!verifySignature(raw, req.headers)) return bad('签名校验失败', 401, 'BAD_SIGNATURE');
   let payload;
@@ -310,7 +312,7 @@ async function isAdmin(uid) {
   return !!(await one('SELECT 1 FROM da_admins WHERE id=$1', [uid]));
 }
 
-export async function callRpc(name, args, user) {
+async function callRpc(name, args, user) {
   const uid = user?.id || '';
   const a = args || {};
   switch (name) {
@@ -510,7 +512,7 @@ function where(filters, user, deviceId, table) {
   return { clause: out.length ? ' WHERE ' + out.join(' AND ') : '', params };
 }
 
-export async function tableQuery(body, user) {
+async function tableQuery(body, user) {
   const table = ident(body.table);
   if (!TABLES.has(table)) throw new Error('不允许访问该表');
   const deviceId = body.deviceId || '';
@@ -554,3 +556,11 @@ export async function tableQuery(body, user) {
   }
   throw new Error('未知操作：' + op);
 }
+
+module.exports = {
+  json, bad, env, sql, one, many,
+  normPhone, normCode, normEmail, validPhone, validEmail,
+  signJwt, verifyJwt, bearer, requireUser,
+  otpCode, otpHash, newId, deliverCode, audit,
+  authSend, authVerify, applyPayment, handleWebhook, callRpc, tableQuery
+};

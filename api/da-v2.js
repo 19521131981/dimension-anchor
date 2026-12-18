@@ -1,12 +1,12 @@
 /* DIMENSION ANCHOR · 新鉴权 / 数据 / 模型统一入口
    Vercel Serverless Function：/api/da-v2?r=<route>
    所有登录与用户数据流量都走这里，不再访问已停机的 WorkBuddy 实例。 */
-import {
+const {
   json, bad, env, sql, one, many, bearer, verifyJwt, requireUser,
   authSend, authVerify, callRpc, tableQuery, audit, sessionFor
-} from './da-lib.mjs';
+} = require('./da-lib.js');
 
-export default async function handler(req) {
+async function handler(req) {
   if (req.method === 'OPTIONS') return json({ ok: true }, 204);
   const url = new URL(req.url || '/', 'https://localhost');
   const route = url.searchParams.get('r') || 'health';
@@ -111,3 +111,5 @@ export default async function handler(req) {
     return bad(String(e?.message || e).slice(0, 300), 500, 'SERVER_ERROR');
   }
 }
+
+module.exports = handler;
