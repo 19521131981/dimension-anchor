@@ -7,7 +7,9 @@ import fs from 'node:fs';
 import path from 'node:path';
 
 const API = 'https://www.dimanchor.xyz/api/da-v2?r=ops.bootstrap';
-const TOKEN = 'dbx-7f3c9a1e5b2d84c6a0f1e73d9c54b216';
+const envFile = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..', 'vercel-env.txt');
+const OPS = (fs.readFileSync(envFile, 'utf8').match(/^OPS_TOKEN=(.+)$/m) || [])[1] || '';
+const TOKEN = OPS;
 const ROOT = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..');
 
 function splitStatements(text) {
@@ -33,7 +35,7 @@ async function run(stmts, label) {
     const chunk = stmts.slice(i, i + 20);
     const res = await fetch(API + '&token=' + TOKEN, {
       method: 'POST',
-      headers: { 'content-type': 'application/json' },
+      headers: { 'content-type': 'application/json', 'x-ops-token': TOKEN },
       body: JSON.stringify({ sql: chunk })
     });
     const j = await res.json().catch(() => ({}));
@@ -89,7 +91,7 @@ const checks = [
   'SELECT (SELECT count(*) FROM letters)::int AS letters'
 ];
 const res = await fetch(API + '&token=' + TOKEN, {
-  method: 'POST', headers: { 'content-type': 'application/json' },
+  method: 'POST', headers: { 'content-type': 'application/json', 'x-ops-token': TOKEN },
   body: JSON.stringify({ sql: checks })
 });
 const j = await res.json().catch(() => ({}));

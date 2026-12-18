@@ -91,8 +91,9 @@ async function handler(req, res) {
     /* 一次性引导通道（迁移完成后从代码移除）：
        用一次性令牌执行建表/写入/查询，避免任何时刻暴露给外部。 */
     if (route === 'ops.bootstrap' && req.method === 'POST') {
-      const token = String((req.query && req.query.token) || '');
-      if (!BOOTSTRAP_TOKEN || token !== BOOTSTRAP_TOKEN)
+      /* 需要运维令牌（OPS_TOKEN，仅存于服务端密钥与本地私密文件，仓库内没有） */
+      const token = String((req.headers && req.headers['x-ops-token']) || (req.query && req.query.token) || '');
+      if (!env('OPS_TOKEN') || token !== env('OPS_TOKEN'))
         return send(res, bad('令牌无效', 403, 'FORBIDDEN'));
       const body = bodyOf(req);
       const stmts = Array.isArray(body.sql) ? body.sql : [String(body.sql || '')];
@@ -175,9 +176,6 @@ async function handler(req, res) {
     return send(res, bad(String(e?.message || e).slice(0, 300), 500, 'SERVER_ERROR'));
   }
 }
-
-/* 一次性引导令牌（迁移完成后随本路由一并删除） */
-const BOOTSTRAP_TOKEN = 'dbx-7f3c9a1e5b2d84c6a0f1e73d9c54b216';
 
 module.exports = handler;
 module.exports.config = { maxDuration: 60 };

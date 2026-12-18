@@ -10,7 +10,7 @@ import path from 'node:path';
 
 const API = 'https://www.dimanchor.xyz/api/da-v2';
 const BOOT = API + '?r=ops.bootstrap';
-const TOKEN = 'dbx-7f3c9a1e5b2d84c6a0f1e73d9c54b216';
+const TOKEN = envMap.OPS_TOKEN || '';
 const WEBHOOK = 'https://www.dimanchor.xyz/api/pay-webhook';
 const envFile = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..', 'vercel-env.txt');
 const envMap = {};
@@ -29,7 +29,7 @@ function check(name, ok, detail) {
 }
 async function boot(sql, params) {
   const res = await fetch(BOOT + '&token=' + TOKEN, {
-    method: 'POST', headers: { 'content-type': 'application/json' },
+    method: 'POST', headers: { 'content-type': 'application/json', 'x-ops-token': TOKEN },
     body: JSON.stringify({ sql: [sql], params: params || [] })
   });
   const j = await res.json().catch(() => ({}));
