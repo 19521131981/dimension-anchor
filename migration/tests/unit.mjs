@@ -39,14 +39,8 @@ await ta('Webhook 签名校验', async () => {
   const crypto = await import('node:crypto');
   const raw = JSON.stringify({ event_id: 'e1', phone: '13892061790', uses: 9 });
   const sig = crypto.createHmac('sha256', process.env.WEBHOOK_SECRET).update(raw).digest('hex');
-  const okReq = {
-    headers: { get: (k) => k === 'x-webhook-signature' ? 'sha256=' + sig : '' },
-    text: async () => raw
-  };
-  const badReq = {
-    headers: { get: () => 'sha256=deadbeef' },
-    text: async () => raw
-  };
+  const okReq = { headers: { 'x-webhook-signature': 'sha256=' + sig }, body: JSON.parse(raw) };
+  const badReq = { headers: { 'x-webhook-signature': 'sha256=deadbeef' }, body: JSON.parse(raw) };
   const ok = await L.handleWebhook(okReq);
   const badRes = await L.handleWebhook(badReq);
   assert.equal(ok.status, 400);          // 签名过了，但无数据库，会在业务校验处停下
