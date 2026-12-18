@@ -3,8 +3,9 @@
    所有登录与用户数据流量都走这里，不再访问已停机的 WorkBuddy 实例。 */
 const {
   json, bad, env, sql, one, many, bearer, verifyJwt, requireUser,
-  authSend, authVerify, callRpc, tableQuery, audit, sessionFor, ensureSecrets
+  authSend, authVerify, callRpc, tableQuery, audit, sessionFor, ensureSecrets, exchangeLegacy
 } = require('../lib/da-lib.js');
+const CORE = require('../lib/interpret-core.js');
 
 function send(res, out) {
   const status = out && out.status ? out.status : 200;
@@ -62,6 +63,9 @@ async function handler(req, res) {
       if (!u) return send(res, bad('账号不存在', 404, 'NO_USER'));
       return send(res, json({ ok: true, ...sessionFor(u) }));
     }
+
+    if (route === 'auth.exchange' && req.method === 'POST')
+      return send(res, await exchangeLegacy(req));
 
     if (route === 'auth.logout' && req.method === 'POST')
       return send(res, json({ ok: true }));
@@ -126,18 +130,18 @@ async function handler(req, res) {
 
     if (route === 'llm.chat' && req.method === 'POST') {
       const body = bodyOf(req);
-      const key = env('DEEPSEEK_API_KEY');
-      if (!key) return send(res, bad('模型通道未配置', 503, 'LLM_UNAVAILABLE'));
-      const upstream = await fetch('https://api.deepseek.com/chat/completions', {
+      /* 与站内 /api/relay 用同一套通道配置（DeepSeek 或 Vercel AI Gateway） */
+      const ch = CORE.channel();
+      if (!ch) return send(res, bad('模型通道未配置', 503, 'LLM_UNAVAILABLE'));
+      const upstream = await fetch('https://' + ch.host + ch.path, {
         method: 'POST',
-        headers: { authorization: 'Bearer ' + key, 'content-type': 'application/json' },
+        headers: { authorization: 'Bearer ' + ch.key, 'content-type': 'application/json' },
         body: JSON.stringify({
-          model: body.model || env('DEEPSEEK_MODEL', 'deepseek-chat'),
+          model: body.model || ch.model,
           messages: body.messages || [],
           stream: !!body.stream,
           temperature: body.temperature,
-          max_tokens: body.max_tokens,
-          response_format: body.response_format
+          max_tokens: body.max_tokens
         })
       });
       if (!upstream.ok) {

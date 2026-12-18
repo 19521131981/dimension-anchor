@@ -24,14 +24,19 @@
   }
 
   function endpoint() {
-    /* 自有域名上走同源代理：/api/cloud/<path> 由站点自己的服务端转发，
-       服务端带白名单内的 Origin，云服务才会放行。 */
-    if (isSelf() && location.protocol === 'https:') return location.origin + '/api/cloud';
-    return DIRECT;
+    /* 2026-12-16 迁移：登录、鉴权、用户数据统一走本站 Vercel Function。
+       不再访问已暂停的 WorkBuddy 云实例；相对路径同时兼容 www / 裸域 / 本地预览。 */
+    return '/api/da-v2';
   }
 
   window.DA_CLOUD_CONFIG = {
+    /* 新通道：Vercel 自建后端 + 新库 */
     endpoint: endpoint(),
+    /* 旧通道标识：仅用于登录发码与故障自愈回退 */
+    legacyEndpoint: 'https://hall-of-constellations.app.workbuddy.host',
+    legacyPublishableKey: 'wbpk_gwulqLjj4p42vvyAlU0zBS_trGbctB22q1XHOu1O54SMyjL9w1PTrNa',
+    /* 登录是否也切到新后端：等腾讯云短信凭证就绪后置 true */
+    newAuth: false,
     oauthRelayBaseUrl: 'https://www.workbuddy.cn/v2/as/genie-baas/oauth',
     publishableKey: 'wbpk_gwulqLjj4p42vvyAlU0zBS_trGbctB22q1XHOu1O54SMyjL9w1PTrNa'
   };

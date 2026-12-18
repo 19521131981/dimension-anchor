@@ -156,12 +156,12 @@ window.DA_AUTH = (function () {
      原来只尝试一次，弱网下第一次失败后就再也不试，用户只能干看着报错。 */
   var sdkTries = 0;
   function loadSdk() {
-    if (window.WorkBuddyCloud) return;
+    if (cloudReady()) return;
     if (sdkTries >= 3) return;
     sdkTries++;
     try {
       var s = document.createElement('script');
-      s.src = 'assets/js/workbuddy-cloud-sdk.global.js?v=' + Date.now();
+      s.src = 'assets/js/da-cloud-v2.js?v=' + Date.now();
       s.async = true;
       s.onerror = function () { /* 下次 whenReady 轮询会再试 */ };
       document.head.appendChild(s);
@@ -176,13 +176,18 @@ window.DA_AUTH = (function () {
 
   function client() {
     if (cloud) return cloud;
-    if (!window.WorkBuddyCloud) { loadSdk(); return null; }
-    if (!cfg.endpoint || !cfg.publishableKey) return null;
+    /* 2026-12-16：新客户端由 da-cloud-v2.js 提供，请求只打本站 /api/da-v2。
+       保留 WorkBuddyCloud 别名只是为了兼容旧模块的兜底判断。 */
+    var factory = (window.DACloudV2 && window.DACloudV2.createWorkBuddyCloud)
+      ? window.DACloudV2.createWorkBuddyCloud
+      : (window.WorkBuddyCloud && window.WorkBuddyCloud.createWorkBuddyCloud);
+    if (!factory) { loadSdk(); return null; }
+    if (!cfg.endpoint) return null;
     try {
-      cloud = window.WorkBuddyCloud.createWorkBuddyCloud({
+      cloud = factory({
         endpoint: cfg.endpoint,
         oauthRelayBaseUrl: cfg.oauthRelayBaseUrl || '',
-        publishableKey: cfg.publishableKey
+        publishableKey: cfg.publishableKey || 'da-v2'
       });
     } catch (e) { cloud = null; }
     return cloud;
@@ -481,14 +486,15 @@ window.DA_AUTH = (function () {
      本地 SDK 70KB，弱网下要一两秒。用户往往在页面刚打开就点发送，
      这时 WorkBuddyCloud 还没定义，直接报「未加载完」会把人挡在门外。
      这里等最多 4 秒，期间自己补一次加载，真的加载失败才提示。 */
+  function cloudReady() { return !!(window.DACloudV2 || window.WorkBuddyCloud); }
   function whenReady() {
-    if (window.WorkBuddyCloud) return Promise.resolve(true);
+    if (cloudReady()) return Promise.resolve(true);
     loadSdk();
     return new Promise(function (resolve) {
       var t0 = Date.now();
       var lastTry = Date.now();
       var timer = setInterval(function () {
-        if (window.WorkBuddyCloud) { clearInterval(timer); resolve(true); return; }
+        if (cloudReady()) { clearInterval(timer); resolve(true); return; }
         /* 每 1.2 秒补一次，最多三轮 */
         if (Date.now() - lastTry > 1200) { lastTry = Date.now(); loadSdk(); }
         if (Date.now() - t0 > 6000) { clearInterval(timer); resolve(false); }
