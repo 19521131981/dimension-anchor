@@ -1,10 +1,11 @@
 /* 每日自动备份：把核心表打包成 JSON，发送到 BACKUP_WEBHOOK_URL。
    未配置外部存储时只写审计日志。Vercel Cron 用 Authorization: Bearer $CRON_SECRET 调用。 */
-const { json, bad, env, sql, audit } = require('../lib/da-lib.js');
+const { json, bad, env, sql, audit, ensureSecrets } = require('../lib/da-lib.js');
 
 const TABLES = ['da_users', 'da_user_codes', 'da_quota', 'da_code_grants', 'da_code_grant_claims', 'da_config', 'letters'];
 
 module.exports = async function handler(req, res) {
+  await ensureSecrets();
   const secret = env('CRON_SECRET');
   const auth = (req.headers && (req.headers.authorization || req.headers.Authorization)) || '';
   if (!secret || auth !== 'Bearer ' + secret) {
