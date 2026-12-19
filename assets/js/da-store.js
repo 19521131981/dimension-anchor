@@ -93,6 +93,10 @@ window.DA_STORE = (function () {
   /* ══ 一 · 长期角色档案 Profile ═══════════════════════════ */
   var PROFILE_FIELDS = [
     { k: 'name',     cn: '角色名称',   ph: '他叫什么，或者你怎么称呼他' },
+    { k: 'height',   cn: '身高身形',   ph: '一米八五、偏瘦、肩膀很窄……' },
+    { k: 'hair',     cn: '发色',       ph: '黑发偏冷、浅棕、很显白的银灰……' },
+    { k: 'eyes',     cn: '瞳色',       ph: '浅褐色、笑起来会弯的深棕……' },
+    { k: 'taste',    cn: '喜好',       ph: '喜欢雨声，讨厌吵闹的地方……' },
     { k: 'work',     cn: '作品来源',   ph: '来自哪本书 / 哪部剧 / 哪段真实生活' },
     { k: 'role',     cn: '角色身份',   ph: '他在那个世界里的位置' },
     { k: 'traits',   cn: '性格特征',   ph: '外冷内热、说话很慢、总先听完再说……' },
@@ -125,6 +129,10 @@ window.DA_STORE = (function () {
       if (!p) return '';
       var bits = [];
       if (p.name) bits.push('名称：' + p.name);
+      if (p.height) bits.push('身高身形：' + p.height);
+      if (p.hair) bits.push('发色：' + p.hair);
+      if (p.eyes) bits.push('瞳色：' + p.eyes);
+      if (p.taste) bits.push('喜好：' + p.taste);
       if (p.work) bits.push('来源：' + p.work);
       if (p.role) bits.push('身份：' + p.role);
       if (p.traits) bits.push('性格：' + p.traits);

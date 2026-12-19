@@ -915,3 +915,75 @@ html[data-motion="reduced"] .rl-msg__bub::after { display: none; }
 }
 .rl-chat__ava--img { padding: 0; overflow: hidden; }
 .rl-chat__ava--img img { width: 100%; height: 100%; object-fit: cover; display: block; }
+
+/* ══ 星海勾勒的候选 TA ═══════════════════════════════════════════ */
+.rl-cands {
+  display: grid; grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px; margin-top: 14px;
+}
+.rl-cand {
+  display: block; width: 100%; text-align: left;
+  padding: 12px 13px 11px; border-radius: 12px;
+  border: 1px solid rgba(206, 184, 240, .26);
+  background: linear-gradient(168deg, rgba(70, 50, 116, .5), rgba(26, 15, 48, .72));
+  transition: border-color .25s var(--ease), transform .25s var(--ease), box-shadow .25s var(--ease);
+}
+.rl-cand:hover, .rl-cand:focus-visible {
+  border-color: rgba(255, 232, 178, .62);
+  transform: translateY(-2px);
+  box-shadow: 0 16px 34px -22px rgba(255, 220, 160, .5);
+}
+.rl-cand b {
+  display: block; font-family: var(--serif); font-size: 14px;
+  letter-spacing: .12em; color: #FFF3DE;
+}
+.rl-cand em {
+  display: block; margin-top: 5px; font-style: normal;
+  font-size: 11px; line-height: 1.7; letter-spacing: .03em; color: rgba(240, 228, 255, .72);
+}
+.rl-cand__tags { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 8px; }
+.rl-cand__tags i {
+  font-style: normal; font-size: 9.5px; letter-spacing: .06em;
+  padding: 2px 7px; border-radius: 999px;
+  color: rgba(255, 236, 200, .86);
+  background: rgba(126, 94, 200, .24);
+  border: 1px solid rgba(232, 207, 158, .22);
+}
+.rl-cands__load { display: flex; align-items: center; justify-content: center; gap: 6px; padding: 22px 0; }
+.rl-cands__load i {
+  width: 5px; height: 5px; border-radius: 50%;
+  background: rgba(232, 214, 255, .85);
+  animation: rlDot 1.1s ease-in-out infinite;
+}
+.rl-cands__load i:nth-child(2) { animation-delay: .16s; }
+.rl-cands__load i:nth-child(3) { animation-delay: .32s; }
+.rl-cands__none {
+  grid-column: 1 / -1; padding: 16px 4px; text-align: center;
+  font-size: 11.5px; line-height: 1.9; letter-spacing: .06em; color: var(--rl-ink-3);
+}
+.rl-cands__mine { display: flex; align-items: center; gap: 9px; margin-top: 12px; }
+.rl-cands__hint {
+  flex: 1; min-width: 0;
+  padding: 9px 12px; border-radius: 10px;
+  border: 1px solid rgba(206, 184, 240, .24);
+  background: rgba(16, 9, 34, .6);
+  color: var(--rl-ink); font: inherit; font-size: 12px; letter-spacing: .04em;
+}
+.rl-cands__hint:focus { outline: none; border-color: rgba(232, 207, 158, .5); }
+.rl-cands__mine .rl-jbtn { flex: 0 0 auto; padding: 9px 14px 8px; font-size: 11px; }
+.rl-name__manual { margin-top: 4px; }
+.rl-name__t2 {
+  font-family: var(--serif); font-size: 13px; letter-spacing: .16em;
+  color: rgba(255, 243, 222, .9);
+}
+.rl-name__input--sub { font-size: 12.5px; color: var(--rl-ink-2); }
+.rl-name__self { display: block; width: 100%; margin-top: 13px; padding: 11px 18px 10px; }
+
+@media (max-width: 760px) {
+  .rl-cands { grid-template-columns: 1fr; gap: 8px; }
+  .rl-cand { padding: 10px 12px 9px; }
+  .rl-cand b { font-size: 13px; }
+  .rl-cand em { font-size: 10.5px; }
+  .rl-cands__mine { flex-direction: column; align-items: stretch; }
+  .rl-cands__mine .rl-jbtn { width: 100%; }
+}

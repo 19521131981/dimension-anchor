@@ -753,12 +753,18 @@ window.DA_RELAY = (function () {
   }
 
   /* 确认「像」之后：写入或更新角色档案（用户不需要填任何字段） */
-  function confirmCharacter(name, initialText) {
+  function confirmCharacter(name, initialText, cand) {
     var nameOk = String(name || '').trim();
+    var extra = cand || {};
     var p = nameOk ? findProfileByName(nameOk) : null;
     if (p) {
       p.origin = 'relay';
       if (!p.relayFirst) p.relayFirst = initialText;
+      /* 候选只是补充，不覆盖用户自己写过的档案 */
+      ['height', 'hair', 'eyes', 'taste', 'traits', 'speech'].forEach(function (k) {
+        if (extra[k] && !p[k]) p[k] = extra[k];
+      });
+      if (extra.desc && !p.desc) p.desc = extra.desc;
       return S.profiles.save(p);
     }
     if (nameOk) {
@@ -766,7 +772,14 @@ window.DA_RELAY = (function () {
         name: nameOk,
         origin: 'relay',
         relayFirst: initialText,
-        relation: '实时传讯确认的连接'
+        relation: '实时传讯确认的连接',
+        height: extra.height || '',
+        hair: extra.hair || '',
+        eyes: extra.eyes || '',
+        taste: extra.taste || '',
+        traits: extra.traits || extra.desc || '',
+        speech: extra.speech || '',
+        desc: extra.desc || ''
       });
     }
     return null;
@@ -887,10 +900,153 @@ window.DA_RELAY = (function () {
     });
   }
 
+  /* ══ 星海勾勒候选 TA ══
+     根据今晚的牌 + 她的描述，给出四个彼此不同的可能对象。 */
+  function candidateSystem(cardId, rev, hint) {
+    var c = D.byId(cardId) || {};
+    return '你是「维度锚点」的高级占卜师，正在为一个人勾勒她今晚可能遇见的 TA。\n' +
+      '【今晚的牌】' + (c.cn || '') + (rev ? ' · 逆位' : ' · 正位') + '\n' +
+      '【她的描述】' + (String(hint || '').trim() || '（她没有描述，凭牌面自由发挥）') + '\n' +
+      '请给出恰好 4 个彼此不同的候选，每一个都要像真实存在的人，而不是模板。\n' +
+      '字段：name 姓名；height 身高身形；hair 发色；eyes 瞳色；taste 喜好；oneLine 一句话气质；traits 性格；speech 说话习惯。\n' +
+      '除 name 外每个字段 4～16 字，允许留空字符串；不要写牌名，不要提占卜或解析，不要用 emoji。\n' +
+      '只输出一个 JSON 对象：{"candidates":[{"name":"","height":"","hair":"","eyes":"","taste":"","oneLine":"","traits":"","speech":""}]}';
+  }
+
+  function makeCandidates(cardId, rev, hint) {
+    var sys = candidateSystem(cardId, rev, hint);
+    return callOracle([{ role: 'system', content: sys }], { temperature: 1.05, maxTokens: 640 })
+      .then(function (t) {
+        var j = parseJSON(t) || {};
+        var arr = Array.isArray(j.candidates) ? j.candidates : [];
+        var out = [];
+        for (var i = 0; i < arr.length && out.length < 4; i++) {
+          var c = arr[i] || {};
+          var name = String(c.name || '').trim();
+          if (!name) continue;
+          out.push({
+            name: name.slice(0, 12),
+            height: String(c.height || '').trim().slice(0, 18),
+            hair: String(c.hair || '').trim().slice(0, 18),
+            eyes: String(c.eyes || '').trim().slice(0, 18),
+            taste: String(c.taste || '').trim().slice(0, 26),
+            oneLine: String(c.oneLine || c.one_line || '').trim().slice(0, 42),
+            traits: String(c.traits || '').trim().slice(0, 42),
+            speech: String(c.speech || '').trim().slice(0, 42)
+          });
+        }
+        return out;
+      });
+  }
+
+  function renderCandidates(list) {
+    var box = $('#jCands');
+    if (!box) return;
+    if (!list || !list.length) {
+      box.innerHTML = '<p class="rl-cands__none">星海一时想不出合适的人 —— 你自己写一位也很好。</p>';
+      return;
+    }
+    box.innerHTML = list.map(function (c, i) {
+      var tags = [];
+      if (c.height) tags.push('身高 ' + c.height);
+      if (c.hair) tags.push('发色 ' + c.hair);
+      if (c.eyes) tags.push('瞳色 ' + c.eyes);
+      if (c.taste) tags.push('喜好 ' + c.taste);
+      return '<button class="rl-cand" type="button" data-cand="' + i + '">' +
+        '<b>' + esc(c.name) + '</b>' +
+        (c.oneLine ? '<em>' + esc(c.oneLine) + '</em>' : '') +
+        (tags.length ? '<span class="rl-cand__tags">' + tags.map(function (t) {
+          return '<i>' + esc(t) + '</i>';
+        }).join('') + '</span>' : '') +
+        '</button>';
+    }).join('');
+  }
+
+  function loadCandidates() {
+    var box = $('#jCands');
+    var hint = '';
+    try { hint = ($('#jNameHint') && $('#jNameHint').value || '').trim(); } catch (e) {}
+    if (box) box.innerHTML = '<p class="rl-cands__load" id="jCandLoad"><i></i><i></i><i></i></p>';
+    if (state.pending) state.pending.candidates = [];
+    var cardId = state.pending ? state.pending.card : '';
+    var rev = state.pending ? state.pending.rev : false;
+    return makeCandidates(cardId, rev, hint).then(function (list) {
+      if (state.pending) state.pending.candidates = list;
+      renderCandidates(list);
+      var hint2 = $('#jCandHint');
+      if (hint2) hint2.textContent = list.length
+        ? '选一个最像的；都不合适就自己写一位。'
+        : '星海没能想出合适的人 —— 你自己写一位也很好。';
+      return list;
+    }).catch(function (e) {
+      renderCandidates([]);
+      var hint3 = $('#jCandHint');
+      if (hint3) hint3.textContent = '星海没想出来（' + ET(e, '星海拥堵') + '）——你自己写一位也行。';
+      return [];
+    });
+  }
+
+  /* 选定候选后，按这个人的档案重写第一句话 */
+  function makeOpening(cand) {
+    var c = cand || {};
+    var sys = '你是「维度锚点」里刚接通信号的那个人，正要开口说第一句话。\n' +
+      '【这个人】' + [c.name ? '姓名：' + c.name : '', c.height ? '身形：' + c.height : '',
+        c.hair ? '发色：' + c.hair : '', c.eyes ? '瞳色：' + c.eyes : '',
+        c.taste ? '喜好：' + c.taste : '', c.traits ? '性格：' + c.traits : '',
+        c.speech ? '说话习惯：' + c.speech : ''].filter(Boolean).join('；') + '\n' +
+      '只说一句话，10～24 字，像刚接上信号时自然会说的第一句。不要引号、不要旁白、不要括号动作、不要 emoji。';
+    return callOracle([{ role: 'system', content: sys }], { temperature: 0.95, maxTokens: 120 })
+      .then(function (t) {
+        var s = String(t || '').trim().replace(/^```[\s\S]*?\n?/, '').replace(/```$/, '').trim();
+        s = s.split('\n')[0].replace(/^["“「]+|["”」]+$/g, '').trim();
+        return s && s.length <= 60 ? s : '';
+      })
+      .catch(function () { return ''; });
+  }
+
+  /* 选定一个候选（或自己写的名字）→ 建档并进入传讯 */
+  function startWithProfile(name, cand) {
+    var initial = state.pending ? state.pending.initial : '';
+    var p = confirmCharacter(name, initial, cand);
+    var pid = p ? p.id : '';
+    var nm = String(name || '').trim();
+    var th = S.threads.create({
+      title: nm ? ('与 ' + nm + ' 的传讯') : '一段未命名的信号',
+      profileId: pid,
+      link: { subjectName: nm, relation: '实时传讯', mode: nm ? 'relay' : 'unknown', profileId: pid }
+    });
+    if (initial) {
+      S.threads.append(th.id, {
+        role: 'ta', text: initial, initial: true,
+        card: { id: state.pending.card, rev: state.pending.rev }
+      });
+      /* 候选角色的开场白按档案重写一次 */
+      if (cand && (cand.name || cand.desc)) {
+        makeOpening(cand).then(function (line) {
+          if (!line) return;
+          var t2 = S.threads.get(th.id);
+          var ms = (t2 && t2.messages) || [];
+          if (!ms.length) return;
+          ms[0] = Object.assign({}, ms[0], { text: line });
+          S.threads.patch(th.id, { messages: ms });
+          if (state.thread && state.thread.id === th.id) { state.thread = S.threads.get(th.id); appendMsg(); }
+        });
+      }
+    }
+    state.thread = S.threads.get(th.id);
+    state.profileId = pid;
+    state.name = nm;
+    openChat();
+  }
+
   function judgeYes() {
     $('#jActs').hidden = true;
     var nameBox = $('#jName');
     nameBox.hidden = false;
+    var manual = $('#jManual');
+    if (manual) manual.hidden = true;
+    var self = $('#jSelf');
+    if (self) self.hidden = false;
     var input = $('#jNameInput');
     /* 预填：上次连接对象 */
     var pre = '';
@@ -898,8 +1054,8 @@ window.DA_RELAY = (function () {
       var s = JSON.parse(localStorage.getItem('DA_LINK_SESSION') || 'null');
       if (s && s.subjectName) pre = s.subjectName;
     } catch (e) {}
-    if (pre) input.value = pre;
-    setTimeout(function () { input.focus(); }, 80);
+    if (pre && input) input.value = pre;
+    loadCandidates();
   }
 
   function judgeNo() {
@@ -926,25 +1082,11 @@ window.DA_RELAY = (function () {
   }
 
   function judgeNameOk() {
-    var name = $('#jNameInput').value.trim();
-    var initial = state.pending ? state.pending.initial : '';
-    var p = confirmCharacter(name, initial);
-    var pid = p ? p.id : '';
-    var th = S.threads.create({
-      title: name ? ('与 ' + name + ' 的传讯') : '一段未命名的信号',
-      profileId: pid,
-      link: { subjectName: name, relation: '实时传讯', mode: name ? 'relay' : 'unknown', profileId: pid }
-    });
-    if (initial) {
-      S.threads.append(th.id, {
-        role: 'ta', text: initial, initial: true,
-        card: { id: state.pending.card, rev: state.pending.rev }
-      });
-    }
-    state.thread = S.threads.get(th.id);
-    state.profileId = pid;
-    state.name = name;
-    openChat();
+    var name = ($('#jNameInput') && $('#jNameInput').value || '').trim();
+    var detail = '';
+    try { detail = ($('#jNameDetail') && $('#jNameDetail').value || '').trim(); } catch (e) {}
+    /* 用户自己写的那段描述，直接作为这个角色的底稿 */
+    startWithProfile(name, detail ? { desc: detail, traits: detail } : null);
   }
 
   /* ── 第三幕：对话 ── */
@@ -1330,10 +1472,43 @@ window.DA_RELAY = (function () {
     $('#jNo').addEventListener('click', judgeNo);
     $('#jSkip').addEventListener('click', function () { SND.page(); judgeSkip(); });
     $('#jNameBack').addEventListener('click', function () {
+      var manual = $('#jManual');
+      var self = $('#jSelf');
+      var cands = (state.pending && state.pending.candidates) || [];
+      if (manual) manual.hidden = true;
+      if (self) self.hidden = false;
+      if (cands.length) return;                 /* 回到候选列表 */
       $('#jName').hidden = true;
       $('#jActs').hidden = false;
     });
     $('#jNameOk').addEventListener('click', function () { SND.page(); judgeNameOk(); });
+    /* 动作：都不合适，自己写 */
+    var selfBtn = $('#jSelf');
+    if (selfBtn) selfBtn.addEventListener('click', function () {
+      var manual = $('#jManual');
+      if (manual) manual.hidden = false;
+      selfBtn.hidden = true;
+      var input = $('#jNameInput');
+      setTimeout(function () { if (input) input.focus(); }, 80);
+    });
+    /* 动作：按她的描述重画一批 */
+    var goBtn = $('#jCandGo');
+    if (goBtn) goBtn.addEventListener('click', function () {
+      SND.page();
+      loadCandidates();
+    });
+    /* 动作：点一个候选 */
+    var cands = $('#jCands');
+    if (cands) cands.addEventListener('click', function (e) {
+      var b = e.target.closest && e.target.closest('.rl-cand');
+      if (!b) return;
+      var idx = Number(b.getAttribute('data-cand'));
+      var list = (state.pending && state.pending.candidates) || [];
+      var c = list[idx];
+      if (!c) return;
+      SND.page();
+      startWithProfile(c.name, c);
+    });
     $('#jNameInput').addEventListener('keydown', function (e) {
       if (e.key === 'Enter') { e.preventDefault(); judgeNameOk(); }
     });
