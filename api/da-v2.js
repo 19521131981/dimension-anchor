@@ -101,7 +101,10 @@ async function handler(req, res) {
       for (const s of stmts) {
         const t = String(s || '').trim();
         if (!t) continue;
-        if (/\b(drop|truncate|alter)\b/i.test(t))
+        /* 只拦破坏性语句；ALTER TABLE ... ADD COLUMN 是安全的补字段 */
+        const destructive = /\b(drop|truncate)\b/i.test(t) ||
+          (/\balter\b/i.test(t) && !/^\s*alter\s+table\b[\s\S]*add\s+column\b/i.test(t));
+        if (destructive)
           return send(res, bad('引导通道不允许该语句', 400, 'BLOCKED'));
         try {
           const r = await sql(t, body.params || []);

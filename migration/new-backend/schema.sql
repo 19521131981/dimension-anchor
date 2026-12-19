@@ -198,3 +198,53 @@ INSERT INTO da_config(key, value) VALUES
   ('pay_qr', '/assets/media/pay-qr.webp'),
   ('pay_wechat', 'yefei_liang')
 ON CONFLICT (key) DO NOTHING;
+
+-- ══ 2026-12-19 · 本机数据上云补强 ══════════════════════════════════
+-- 目标：清缓存 / 换设备后，档案室、传讯线程、解读记录、角色档案都不丢。
+
+CREATE TABLE IF NOT EXISTS da_threads (
+  id          text PRIMARY KEY,               -- 与本机 DA2_THREADS 的 thread id 一致
+  user_id     text NOT NULL REFERENCES da_users(id) ON DELETE CASCADE,
+  title       text,
+  profile_id  text,
+  reading_id  text,
+  link        jsonb NOT NULL DEFAULT '{}'::jsonb,
+  messages    jsonb NOT NULL DEFAULT '[]'::jsonb,
+  note        text,
+  at          bigint,
+  updated_at  bigint,
+  synced_at   timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS da_threads_user_idx ON da_threads(user_id, updated_at DESC);
+
+CREATE TABLE IF NOT EXISTS da_readings (
+  id          text PRIMARY KEY,               -- 与本机 DA2_READINGS 的 id 一致
+  user_id     text NOT NULL REFERENCES da_users(id) ON DELETE CASCADE,
+  payload     jsonb NOT NULL DEFAULT '{}'::jsonb,
+  at          bigint,
+  synced_at   timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS da_readings_user_idx ON da_readings(user_id, at DESC);
+
+CREATE TABLE IF NOT EXISTS da_profiles (
+  id          text PRIMARY KEY,               -- 与本机 DA2_PROFILES 的 id 一致
+  user_id     text NOT NULL REFERENCES da_users(id) ON DELETE CASCADE,
+  payload     jsonb NOT NULL DEFAULT '{}'::jsonb,
+  at          bigint,
+  synced_at   timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS da_profiles_user_idx ON da_profiles(user_id);
+
+CREATE TABLE IF NOT EXISTS da_user_devices (
+  user_id     text NOT NULL REFERENCES da_users(id) ON DELETE CASCADE,
+  device_id   text NOT NULL,
+  first_seen  timestamptz NOT NULL DEFAULT now(),
+  last_seen   timestamptz NOT NULL DEFAULT now(),
+  PRIMARY KEY (user_id, device_id)
+);
+CREATE INDEX IF NOT EXISTS da_user_devices_device_idx ON da_user_devices(device_id);
+
+-- 账号行补昵称与头像（换设备后保留人设与形象）
+ALTER TABLE da_users ADD COLUMN IF NOT EXISTS nickname text;
+ALTER TABLE da_users ADD COLUMN IF NOT EXISTS avatar text;
+ALTER TABLE da_users ADD COLUMN IF NOT EXISTS email_verified_at timestamptz;
