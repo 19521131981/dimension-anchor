@@ -239,36 +239,39 @@
         if (lg && lg.auth.signOut) return lg.auth.signOut().catch(function () {});
         return Promise.resolve({ error: null });
       },
-      /* 登录：默认走旧通道（短信凭证就绪后由配置切换到新通道） */
+      /* 登录：统一走新后端（它内部再决定用腾讯云短信还是旧通道桥接），
+         万一新后端异常，再回退旧 SDK，站点不会因为迁移而中断。 */
       sendOtp: function (args) {
-        if (cfg.newAuth === true) {
-          return api('auth.send', { channel: args && args.phone ? 'phone' : 'email', target: args && (args.phone || args.email) }, { timeout: 15000 })
-            .then(function (r) {
-              var d = r.data || {};
-              return { data: { verificationId: d.verification_id, isExistingUser: !!d.is_user }, error: null };
-            }, err);
-        }
-        var lg = legacyClient();
-        if (!lg) return Promise.resolve(err(new Error('登录通道未接通')));
-        return lg.auth.sendOtp(args);
+        var channel = args && args.phone ? 'phone' : 'email';
+        var target = args && (args.phone || args.email);
+        return api('auth.send', { channel: channel, target: target }, { timeout: 20000 })
+          .then(function (r) {
+            var d = r.data || {};
+            return { data: { verificationId: d.verification_id, isExistingUser: !!d.is_user }, error: null };
+          })
+          .catch(function (e) {
+            var lg = legacyClient();
+            if (!lg) return err(e);
+            return lg.auth.sendOtp(args);
+          });
       },
       verifyOtp: function (args) {
-        if (cfg.newAuth === true) {
-          return api('auth.verify', { verificationId: args.verificationId, token: args.token }, { timeout: 15000 })
-            .then(function (r) {
-              var ns = toSession(r.data);
-              if (!ns) return err(new Error('登录没有完成，请再试一次'));
-              writeSession(ns);
-              emit('SIGNED_IN', ns);
-              return { data: ns, error: null };
-            }, err);
-        }
-        var lg = legacyClient();
-        if (!lg) return Promise.resolve(err(new Error('登录通道未接通')));
-        return lg.auth.verifyOtp(args).then(function (r) {
-          if (r && r.data) writeSession(r.data);
-          return r;
-        });
+        return api('auth.verify', { verificationId: args.verificationId, token: args.token }, { timeout: 20000 })
+          .then(function (r) {
+            var ns = toSession(r.data);
+            if (!ns) return err(new Error('登录没有完成，请再试一次'));
+            writeSession(ns);
+            emit('SIGNED_IN', ns);
+            return { data: ns, error: null };
+          })
+          .catch(function (e) {
+            var lg = legacyClient();
+            if (!lg) return err(e);
+            return lg.auth.verifyOtp(args).then(function (r) {
+              if (r && r.data) writeSession(r.data);
+              return r;
+            });
+          });
       }
     };
 
