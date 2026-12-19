@@ -3,7 +3,8 @@
    所有登录与用户数据流量都走这里，不再访问已停机的 WorkBuddy 实例。 */
 const {
   json, bad, env, sql, one, many, bearer, verifyJwt, requireUser,
-  authSend, authVerify, callRpc, tableQuery, audit, sessionFor, ensureSecrets, exchangeLegacy
+  authSend, authVerify, callRpc, tableQuery, audit, sessionFor, ensureSecrets, exchangeLegacy,
+  bindEmail, updateProfile
 } = require('../lib/da-lib.js');
 const CORE = require('../lib/interpret-core.js');
 
@@ -66,6 +67,18 @@ async function handler(req, res) {
 
     if (route === 'auth.exchange' && req.method === 'POST')
       return send(res, await exchangeLegacy(req));
+
+    if (route === 'account.bind-email' && req.method === 'POST') {
+      const user = await requireUser(req);
+      if (!user) return send(res, bad('请先登录', 401, 'UNAUTHENTICATED'));
+      return send(res, await bindEmail(user, (bodyOf(req) || {}).email));
+    }
+
+    if (route === 'account.profile' && req.method === 'POST') {
+      const user = await requireUser(req);
+      if (!user) return send(res, bad('请先登录', 401, 'UNAUTHENTICATED'));
+      return send(res, await updateProfile(user, bodyOf(req) || {}));
+    }
 
     if (route === 'auth.logout' && req.method === 'POST')
       return send(res, json({ ok: true }));

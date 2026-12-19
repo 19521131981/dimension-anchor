@@ -44,31 +44,21 @@
     return legacy;
   }
 
-  function api(route, body, opts) {
+  function apiOnce(route, body, opts) {
     opts = opts || {};
     var s = readSession();
     var headers = { 'content-type': 'application/json' };
     if (s && s.accessToken) headers.authorization = 'Bearer ' + s.accessToken;
     var init = { method: body === null ? 'GET' : 'POST', headers: headers, cache: 'no-store' };
     if (body !== null) init.body = JSON.stringify(body);
-    if (opts.timeout) {
-      var ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
-      init.signal = ctrl && ctrl.signal;
-      var timer = ctrl ? setTimeout(function () { ctrl.abort(); }, opts.timeout) : null;
-      return fetch('/api/da-v2?r=' + encodeURIComponent(route), init).then(function (r) {
-        if (timer) clearTimeout(timer);
-        return r.text().then(function (t) {
-          var j = null; try { j = t ? JSON.parse(t) : null; } catch (e) { j = { message: t }; }
-          if (!r.ok) {
-            var e = new Error((j && j.message) || ('HTTP ' + r.status));
-            e.status = r.status; e.code = j && j.code;
-            throw e;
-          }
-          return { data: j };
-        });
-      });
+    var ctrl = null, timer = null;
+    if (opts.timeout && typeof AbortController !== 'undefined') {
+      ctrl = new AbortController();
+      init.signal = ctrl.signal;
+      timer = setTimeout(function () { ctrl.abort(); }, opts.timeout);
     }
     return fetch('/api/da-v2?r=' + encodeURIComponent(route), init).then(function (r) {
+      if (timer) clearTimeout(timer);
       return r.text().then(function (t) {
         var j = null; try { j = t ? JSON.parse(t) : null; } catch (e) { j = { message: t }; }
         if (!r.ok) {
@@ -77,6 +67,37 @@
           throw e;
         }
         return { data: j };
+      });
+    }, function (e) { if (timer) clearTimeout(timer); throw e; });
+  }
+
+  /* 静默续期：access 过期时用 refresh 换一个新的，用户全程无感 */
+  var refreshing = null;
+  function refreshSession() {
+    if (refreshing) return refreshing;
+    var s = readSession();
+    if (!s || !s.refreshToken) return Promise.resolve(null);
+    refreshing = apiOnce('auth.refresh', { refreshToken: s.refreshToken }, { timeout: 12000 }).then(function (r) {
+      refreshing = null;
+      var p = r && r.data ? r.data : null;
+      if (!p || !p.access_token) return null;
+      var ns = {
+        accessToken: p.access_token, refreshToken: p.refresh_token || s.refreshToken,
+        expiresAt: Date.now() + (Number(p.expires_in) || 3600) * 1000,
+        v2: true, user: s.user || {}
+      };
+      writeSession(ns);
+      return ns;
+    }, function () { refreshing = null; return null; });
+    return refreshing;
+  }
+
+  function api(route, body, opts) {
+    return apiOnce(route, body, opts).catch(function (e) {
+      if (!e || e.status !== 401) throw e;
+      return refreshSession().then(function (ns) {
+        if (!ns) throw e;
+        return apiOnce(route, body, opts);
       });
     });
   }
@@ -280,6 +301,23 @@
 
     return {
       auth: auth,
+      account: {
+        /* 绑定邮箱：登录态已证明身份，不需要短信 */
+        bindEmail: function (email) {
+          return api('account.bind-email', { email: email }, { timeout: 12000 }).then(function (r) {
+            var u = (r && r.data) || {};
+            var s = readSession();
+            if (s && u.email) { s.user = Object.assign({}, s.user || {}, { email: u.email }); writeSession(s); }
+            return u;
+          });
+        },
+        /* 昵称与头像存到账号行，换设备也保留 */
+        profile: function (patch) {
+          return api('account.profile', patch || {}, { timeout: 12000 }).then(function (r) {
+            return (r && r.data) || {};
+          });
+        }
+      },
       database: {
         from: function (t) { return new Query(t); },
         rpc: rpc

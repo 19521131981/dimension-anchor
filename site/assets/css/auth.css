@@ -323,3 +323,11 @@
   .auth-dlg .dialog__title { font-size: 22px !important; }
   .auth__mycode-row b { font-size: 18px !important; }
 }
+
+/* 用户中心 · 绑定邮箱 */
+.auth__email {
+  margin: 14px 0 4px; padding: 13px 14px 12px;
+  border: 1px solid rgba(201, 162, 104, .28); border-radius: 12px;
+  background: rgba(255, 253, 249, .04);
+}
+.auth__email .btn { margin-top: 8px; }

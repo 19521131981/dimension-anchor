@@ -924,6 +924,13 @@ window.DA_AUTH = (function () {
       '<button class="auth__forever auth__forever--mini" type="button" id="authForeverAccount">' +
         '<i>✦</i><b>和爱人永远在一起</b><em>' + (foreverOn() ? '已记下 · 可再点亮一次' : '点亮你们的连接') + '</em>' +
       '</button>' +
+      '<div class="auth__email">' +
+        '<p class="auth__profile-h">登录邮箱 <em>绑了邮箱，换设备也不用等验证码</em></p>' +
+        '<div class="field"><label for="authEmail">我的邮箱</label>' +
+          '<input id="authEmail" type="email" maxlength="64" placeholder="you@example.com" value="' + esc((u0() && u0().email) || '') + '"></div>' +
+        '<button class="btn btn--quiet" type="button" id="authEmailBind">绑定邮箱</button>' +
+        '<p class="field__hint">已在登录状态，绑定不需要短信验证码；以后可用邮箱登录同一个账号。</p>' +
+      '</div>' +
       '<div class="auth__profile">' +
         '<p class="auth__profile-h">个人资料 <em>选填 · 只保存在这台设备</em></p>' +
         '<div class="field"><label for="authNick">想让我怎么称呼你</label>' +
@@ -958,8 +965,35 @@ window.DA_AUTH = (function () {
     save.addEventListener('click', function () {
       var nick = b.body.querySelector('#authNick').value.trim().slice(0, 16);
       saveProfile({ nickname: nick, avatar: chosen });
+      /* 资料同时存到账号行：换设备后昵称与头像仍在 */
+      try {
+        var cc = client();
+        if (cc && cc.account && cc.account.profile) {
+          cc.account.profile({ nickname: nick, avatar: chosen }).catch(function () {});
+        }
+      } catch (e) {}
       toast('资料已保存');
       viewAccount();
+    });
+
+    /* 绑定邮箱：登录态已证明身份，不需要短信 */
+    var bindBtn = b.body.querySelector('#authEmailBind');
+    if (bindBtn) bindBtn.addEventListener('click', function () {
+      var input = b.body.querySelector('#authEmail');
+      var mail = (input && input.value || '').trim();
+      if (!mail || mail.indexOf('@') < 0) { toast('先填一个能收信的邮箱'); return; }
+      bindBtn.disabled = true;
+      try {
+        var cc = client();
+        if (!cc || !cc.account || !cc.account.bindEmail) { toast('邮箱功能暂时不可用'); bindBtn.disabled = false; return; }
+        cc.account.bindEmail(mail).then(function () {
+          toast('邮箱已绑定');
+          viewAccount();
+        }).catch(function (e2) {
+          toast((e2 && e2.message) || '绑定失败');
+          bindBtn.disabled = false;
+        });
+      } catch (e3) { toast('邮箱功能暂时不可用'); bindBtn.disabled = false; }
     });
 
     /* 专属编码：用户中心里直接可见。DA_USERCODE 只在部分页面加载，

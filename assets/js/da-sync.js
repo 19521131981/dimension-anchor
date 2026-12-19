@@ -1,0 +1,112 @@
+/* DIMENSION ANCHOR · 本机数据上云同步
+   ------------------------------------------------------------------
+   目标：清缓存 / 换设备后，档案室、传讯线程、解读记录、角色档案都不丢。
+
+   做法（对现有代码零侵入）：
+   1) 登录后把本机数据推上云；
+   2) 把云端数据拉回并「合并进本机」——这样档案室、实时传讯页
+      现有的读取代码不用改，就能看到云端那份；
+   3) 记录「用户 ↔ 设备」关系，用于换设备后认领历史遗留信件。
+*/
+(function () {
+  'use strict';
+
+  function S() { return window.DA_STORE || null; }
+  function client() {
+    try { return (window.DA_AUTH && DA_AUTH.client) ? DA_AUTH.client() : null; } catch (e) { return null; }
+  }
+  function signedIn() {
+    try { return !!(window.DA_AUTH && DA_AUTH.uid && DA_AUTH.uid()); } catch (e) { return false; }
+  }
+  function deviceId() {
+    try { return localStorage.getItem('DA2_DEVICE_ID') || ''; } catch (e) { return ''; }
+  }
+
+  var busy = false, lastRun = 0, lastPush = 0;
+
+  function pull() {
+    var c = client(), st = S();
+    if (!c || !c.database || !st) return Promise.resolve(0);
+    var n = 0;
+    return c.database.from('da_threads').select('*').then(function (r) {
+      ((r && r.data) || []).forEach(function (t) {
+        if (!t || !t.id) return;
+        if (st.threads.upsert) st.threads.upsert({
+          id: t.id, title: t.title || '', profileId: t.profile_id || '',
+          readingId: t.reading_id || '', link: t.link || {}, messages: t.messages || [],
+          note: t.note || '', at: t.at || 0, updatedAt: t.updated_at || t.at || 0
+        });
+        n++;
+      });
+      return c.database.from('da_readings').select('*');
+    }).then(function (r) {
+      ((r && r.data) || []).forEach(function (x) {
+        if (!x || !x.id || !st.readings.save) return;
+        st.readings.save(Object.assign({}, x.payload || {}, { id: x.id, at: x.at || 0 }));
+        n++;
+      });
+      return c.database.from('da_profiles').select('*');
+    }).then(function (r) {
+      ((r && r.data) || []).forEach(function (x) {
+        if (!x || !x.id || !st.profiles.save) return;
+        st.profiles.save(Object.assign({}, x.payload || {}, { id: x.id }));
+        n++;
+      });
+      return n;
+    }).catch(function () { return 0; });
+  }
+
+  function push() {
+    var c = client(), st = S();
+    if (!c || !c.database || !st) return Promise.resolve(0);
+    var t = (st.threads.list() || []).map(function (x) {
+      return {
+        id: x.id, title: x.title || '', profile_id: x.profileId || '', reading_id: x.readingId || '',
+        link: x.link || {}, messages: x.messages || [], note: x.note || '',
+        at: x.at || 0, updated_at: x.updatedAt || x.at || 0
+      };
+    });
+    var rd = (st.readings.list() || []).map(function (x) {
+      return { id: x.id, payload: x, at: x.at || 0 };
+    });
+    var pf = (st.profiles.list() || []).map(function (x) {
+      return { id: x.id, payload: x, at: x.createdAt || x.at || 0 };
+    });
+    var jobs = [];
+    if (t.length) jobs.push(c.database.from('da_threads').insert(t).select());
+    if (rd.length) jobs.push(c.database.from('da_readings').insert(rd).select());
+    if (pf.length) jobs.push(c.database.from('da_profiles').insert(pf).select());
+    if (!jobs.length) return Promise.resolve(0);
+    return Promise.all(jobs.map(function (p) { return p.catch(function () {}); }))
+      .then(function () { return t.length + rd.length + pf.length; });
+  }
+
+  function device() {
+    var c = client(), id = deviceId();
+    if (!c || !c.database || !id) return Promise.resolve();
+    return c.database.from('da_user_devices').insert([{ device_id: id }]).select().catch(function () {});
+  }
+
+  function run(force) {
+    if (busy || !signedIn()) return Promise.resolve(0);
+    if (!force && Date.now() - lastRun < 30000) return Promise.resolve(0);
+    busy = true; lastRun = Date.now();
+    return device().then(pull).then(push).then(function (n) {
+      busy = false; lastPush = Date.now();
+      try { window.dispatchEvent(new CustomEvent('da:sync', { detail: { at: lastPush } })); } catch (e) {}
+      return n;
+    }).catch(function () { busy = false; return 0; });
+  }
+
+  window.DA_SYNC = { pull: pull, push: push, run: run };
+
+  /* 登录成功后自动同步一次；离开页面前再推一次，避免刚写的内容没上传 */
+  document.addEventListener('da:authchange', function (e) {
+    if (e && e.detail && e.detail.signedIn) setTimeout(function () { run(true); }, 1200);
+  });
+  document.addEventListener('visibilitychange', function () {
+    if (document.hidden) run(true);
+  });
+  /* 实时传讯每写一条消息，隔一会儿就推一次 */
+  setInterval(function () { run(false); }, 60000);
+})();

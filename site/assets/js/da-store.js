@@ -30,7 +30,7 @@ window.DA_STORE = (function () {
     v1Fav:     'DA_FAV_READINGS'
   };
 
-  var MAX = { readings: 200, threads: 60, favs: 300, notes: 300, profiles: 40, letters: 300 };
+  var MAX = { readings: 1200, threads: 400, favs: 600, notes: 600, profiles: 200, letters: 800 };
 
   /* ── 基础 ────────────────────────────────────────────────── */
   function nid(p) {
@@ -301,6 +301,18 @@ window.DA_STORE = (function () {
       return push(K.threads, rec, MAX.threads);
     },
     patch: function (id, patch) { return update(K.threads, id, patch); },
+    /* 按 id 写入或覆盖：云端拉回的记录直接并入本机 */
+    upsert: function (rec) {
+      var arr = list(K.threads);
+      var idx = -1;
+      for (var i = 0; i < arr.length; i++) if (arr[i].id === rec.id) { idx = i; break; }
+      if (idx >= 0) arr[idx] = Object.assign({}, arr[idx], rec);
+      else arr.unshift(rec);
+      arr.sort(function (a, b) { return (b.updatedAt || b.at || 0) - (a.updatedAt || a.at || 0); });
+      if (arr.length > MAX.threads) arr.length = MAX.threads;
+      set(K.threads, arr);
+      return rec;
+    },
     remove: function (id) { return drop(K.threads, id); },
     append: function (id, msg) {
       var t = find(K.threads, id);
