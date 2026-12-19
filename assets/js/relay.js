@@ -994,12 +994,35 @@ window.DA_RELAY = (function () {
         c.hair ? '发色：' + c.hair : '', c.eyes ? '瞳色：' + c.eyes : '',
         c.taste ? '喜好：' + c.taste : '', c.traits ? '性格：' + c.traits : '',
         c.speech ? '说话习惯：' + c.speech : ''].filter(Boolean).join('；') + '\n' +
-      '只说一句话，10～24 字，像刚接上信号时自然会说的第一句。不要引号、不要旁白、不要括号动作、不要 emoji。';
-    return callOracle([{ role: 'system', content: sys }], { temperature: 0.95, maxTokens: 120 })
+      '只说一句话，10～24 字，像刚接上信号时自然会说的第一句。不要引号、不要旁白、不要括号动作、不要 emoji。\n' +
+      '不要像客服那样问候或反问"有什么可以帮你"，你就是这个人，直接开口。\n' +
+      '只输出一个 JSON：{"text":"那句话"}';
+    /* 追加一条 user 消息做角色锚：只给 system 时模型偶尔会跑成通用助手口吻 */
+    var messages = [
+      { role: 'system', content: sys },
+      { role: 'user', content: '（信号刚接通。轮到你开口了。）' }
+    ];
+    return callOracle(messages, { temperature: 0.95, maxTokens: 120 })
       .then(function (t) {
-        var s = String(t || '').trim().replace(/^```[\s\S]*?\n?/, '').replace(/```$/, '').trim();
-        s = s.split('\n')[0].replace(/^["“「]+|["”」]+$/g, '').trim();
-        return s && s.length <= 60 ? s : '';
+        var raw = String(t || '').trim();
+        /* 模型通道是 JSON 模式：优先按 {"text":"..."} 取，
+           取不到再退回纯文本，避免把整段 JSON 显示给用户。 */
+        var j = parseJSON(raw);
+        var line = '';
+        if (j && typeof j === 'object') {
+          line = String(j.text || j.reply || j.content || j.message ||
+            (Array.isArray(j.messages) ? j.messages[0] : '') || '').trim();
+        }
+        if (!line) {
+          line = raw.replace(/^```(?:json)?/i, '').replace(/```$/, '').trim();
+          var j2 = parseJSON(line);
+          if (j2 && typeof j2 === 'object') line = String(j2.text || '').trim();
+        }
+        line = line.split('\n')[0].replace(/^["“「『]+|["”」』]+$/g, '').trim();
+        /* 上游偶发会吐模板残渣（如 <abs_path>、//fill、{"text":...} 未闭合）：
+           脏了就放弃重写，保留原来的开场白，绝不把乱码显示给用户。 */
+        if (/[<>{}\\]{1,}|\/\//.test(line) || !/[一-龥]{4,}/.test(line)) return '';
+        return line && line.length <= 60 ? line : '';
       })
       .catch(function () { return ''; });
   }
