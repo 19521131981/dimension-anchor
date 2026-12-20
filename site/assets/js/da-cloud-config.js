@@ -47,6 +47,9 @@
     legacyPublishableKey: 'wbpk_gwulqLjj4p42vvyAlU0zBS_trGbctB22q1XHOu1O54SMyjL9w1PTrNa',
     /* 登录是否也切到新后端：等腾讯云短信凭证就绪后置 true */
     newAuth: false,
+    /* 默认登录方式：'phone'（阿里云短信认证）| 'email'（Resend 邮箱验证码）
+       改这一个值就能把新用户的默认入口切到邮箱，不用改其它代码。 */
+    authDefault: 'phone',
     oauthRelayBaseUrl: 'https://www.workbuddy.cn/v2/as/genie-baas/oauth',
     publishableKey: 'wbpk_gwulqLjj4p42vvyAlU0zBS_trGbctB22q1XHOu1O54SMyjL9w1PTrNa'
   };

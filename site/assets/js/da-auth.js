@@ -680,6 +680,10 @@ window.DA_AUTH = (function () {
   }
 
   /* 邮箱 / 手机号切换条（两个入口共用） */
+  function defaultAuthTab() {
+    var d = (window.DA_CLOUD_CONFIG && window.DA_CLOUD_CONFIG.authDefault) || 'phone';
+    return d === 'email' ? 'email' : 'phone';
+  }
   function tabsHtml(active) {
     return '<div class="auth__tabs">' +
       '<button type="button" class="auth__tab' + (active === 'phone' ? ' is-on' : '') + '" data-auth-tab="phone">手机号</button>' +
@@ -700,7 +704,7 @@ window.DA_AUTH = (function () {
     var b = build();
     b.title.textContent = '星际通行证';
     b.body.innerHTML =
-      tabsHtml('email') +
+      tabsHtml(defaultAuthTab()) +
       '<p class="auth__lead">填邮箱收一封验证码，进来的同时账号就建好了——不用设密码，也不用先注册一遍。</p>' +
       '<div class="field"><label>邮箱</label><input id="authMail" type="email" inputmode="email" autocomplete="email" placeholder="you@example.com" maxlength="80"></div>' +
       errHtml(err) +
@@ -740,7 +744,7 @@ window.DA_AUTH = (function () {
     var b = build();
     b.title.textContent = '星际通行证';
     b.body.innerHTML =
-      tabsHtml('phone') +
+      tabsHtml(defaultAuthTab()) +
       '<p class="auth__lead">填手机号收一条验证码，进来的同时账号就建好了——不用设密码，也不用先注册一遍。</p>' +
       '<div class="field"><label>手机号</label><input id="authPhone" type="tel" inputmode="numeric" autocomplete="tel" placeholder="11 位手机号" maxlength="11"></div>' +
       errHtml(err) +
