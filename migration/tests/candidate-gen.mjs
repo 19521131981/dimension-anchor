@@ -11,18 +11,27 @@ import path from 'node:path';
 const RELAY = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..', '..', 'site/assets/js/relay.js');
 const src = fs.readFileSync(RELAY, 'utf8');
 
-/* 从线上文件里原样抽出 candidateSystem */
+/* 从线上文件里原样抽出函数（跳过字符串里的花括号，避免截断） */
 function extractFn(name) {
   const i = src.indexOf('function ' + name);
   if (i < 0) throw new Error('relay.js 里找不到 ' + name);
-  let depth = 0, started = false;
+  let depth = 0, started = false, q = null;
   for (let j = i; j < src.length; j++) {
     const c = src[j];
+    if (q) {
+      if (c === '\\') { j++; continue; }
+      if (c === q) q = null;
+      continue;
+    }
+    if (c === '"' || c === "'" || c === '`') { q = c; continue; }
     if (c === '{') { depth++; started = true; }
     else if (c === '}') { depth--; if (started && depth === 0) return src.slice(i, j + 1); }
   }
   throw new Error('函数未正常闭合');
 }
+/* 线上那份容错解析也要一起测，保证测的是真正上线的那段代码 */
+const pickCandidates = new Function(extractFn('pickCandidates') + '; return pickCandidates;')();
+const parseJSON = new Function(extractFn('parseJSON') + '; return parseJSON;')();
 const D = { byId: (id) => ({ cn: id }) };
 const candidateSystem = new Function('D', extractFn('candidateSystem') + '; return candidateSystem;')(D);
 
