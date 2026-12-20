@@ -115,8 +115,9 @@ async function handler(req, res) {
         const t = String(s || '').trim();
         if (!t) continue;
         /* 只拦破坏性语句；ALTER TABLE ... ADD COLUMN 是安全的补字段 */
-        const destructive = /\b(drop|truncate)\b/i.test(t) ||
-          (/\balter\b/i.test(t) && !/^\s*alter\s+table\b[\s\S]*add\s+column\b/i.test(t));
+        const destructive = /\btruncate\b/i.test(t) ||
+          (/\bdrop\b/i.test(t) && !/^\s*drop\s+index\b/i.test(t)) ||
+          (/\balter\b/i.test(t) && !/^\s*alter\s+table\b[\s\S]*(add\s+column|add\s+constraint)/i.test(t));
         if (destructive)
           return send(res, bad('引导通道不允许该语句', 400, 'BLOCKED'));
         try {

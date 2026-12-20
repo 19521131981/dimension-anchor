@@ -134,7 +134,9 @@ CREATE TABLE IF NOT EXISTS letters (
   updated_at  bigint,
   sent_at     bigint
 );
-CREATE UNIQUE INDEX IF NOT EXISTS letters_lid_idx ON letters(lid) WHERE lid IS NOT NULL;
+-- lid 用真正的唯一约束（部分索引无法被 ON CONFLICT 命中）
+ALTER TABLE letters DROP INDEX IF EXISTS letters_lid_idx;
+ALTER TABLE letters ADD CONSTRAINT letters_lid_uniq UNIQUE (lid);
 CREATE INDEX IF NOT EXISTS letters_user_idx ON letters(user_id);
 CREATE INDEX IF NOT EXISTS letters_device_idx ON letters(device_id);
 CREATE INDEX IF NOT EXISTS letters_updated_idx ON letters(updated_at DESC);
