@@ -913,37 +913,67 @@ window.DA_RELAY = (function () {
       '只输出一个 JSON 对象：{"candidates":[{"name":"","height":"","hair":"","eyes":"","taste":"","oneLine":"","traits":"","speech":""}]}';
   }
 
+  /* 从模型返回里掏出候选：认英文键，也认中文键，也认直接给数组的情况 */
+  function pickCandidates(j) {
+    var arr = null;
+    if (Array.isArray(j)) arr = j;
+    else if (j && typeof j === 'object') {
+      var keys = ['candidates', 'list', 'people', 'roles', 'characters', 'result', 'data'];
+      for (var i = 0; i < keys.length; i++) {
+        if (Array.isArray(j[keys[i]])) { arr = j[keys[i]]; break; }
+      }
+    }
+    if (!arr) return [];
+    var out = [];
+    for (var i = 0; i < arr.length && out.length < 4; i++) {
+      var c = arr[i] || {};
+      var pick = function () {
+        for (var k = 0; k < arguments.length; k++) {
+          var v = c[arguments[k]];
+          if (v !== undefined && v !== null && String(v).trim()) return String(v).trim();
+        }
+        return '';
+      };
+      var name = pick('name', '姓名', '名字', 'title');
+      if (!name) continue;
+      out.push({
+        name: name.slice(0, 12),
+        height: pick('height', '身高', '身形', 'body').slice(0, 18),
+        hair: pick('hair', '发色', 'hairColor').slice(0, 18),
+        eyes: pick('eyes', '瞳色', 'eyeColor').slice(0, 18),
+        taste: pick('taste', '喜好', 'likes', '兴趣').slice(0, 26),
+        oneLine: pick('oneLine', 'one_line', '一句话', '简介', 'desc').slice(0, 42),
+        traits: pick('traits', '性格', 'personality').slice(0, 42),
+        speech: pick('speech', '说话习惯', '语言习惯', 'voice').slice(0, 42)
+      });
+    }
+    return out;
+  }
+
   function makeCandidates(cardId, rev, hint) {
     var sys = candidateSystem(cardId, rev, hint);
-    return callOracle([{ role: 'system', content: sys }], { temperature: 1.05, maxTokens: 640 })
-      .then(function (t) {
-        var j = parseJSON(t) || {};
-        var arr = Array.isArray(j.candidates) ? j.candidates : [];
-        var out = [];
-        for (var i = 0; i < arr.length && out.length < 4; i++) {
-          var c = arr[i] || {};
-          var name = String(c.name || '').trim();
-          if (!name) continue;
-          out.push({
-            name: name.slice(0, 12),
-            height: String(c.height || '').trim().slice(0, 18),
-            hair: String(c.hair || '').trim().slice(0, 18),
-            eyes: String(c.eyes || '').trim().slice(0, 18),
-            taste: String(c.taste || '').trim().slice(0, 26),
-            oneLine: String(c.oneLine || c.one_line || '').trim().slice(0, 42),
-            traits: String(c.traits || '').trim().slice(0, 42),
-            speech: String(c.speech || '').trim().slice(0, 42)
-          });
-        }
-        return out;
+    function once(extra) {
+      return callOracle([{ role: 'system', content: sys + (extra || '') }], { temperature: 1.05, maxTokens: 900 })
+        .then(function (t) {
+          return pickCandidates(parseJSON(t));
+        });
+    }
+    /* 第一次失败就再来一次，并追加更严格的格式要求 */
+    return once('').then(function (list) {
+      if (list.length) return list;
+      return once('\n注意：上一次输出无法解析。这次只输出一个 JSON 对象，键名必须是 candidates，数组里恰好 4 个对象，每个对象至少有 name。').then(function (list2) {
+        return list2 || [];
       });
+    });
   }
 
   function renderCandidates(list) {
     var box = $('#jCands');
     if (!box) return;
     if (!list || !list.length) {
-      box.innerHTML = '<p class="rl-cands__none">星海一时想不出合适的人 —— 你自己写一位也很好。</p>';
+      box.innerHTML =
+        '<p class="rl-cands__none">星海一时想不出合适的人 —— 你自己写一位也很好。</p>' +
+        '<button class="rl-cands__retry" type="button" id="jCandRetry">重新画一批</button>';
       return;
     }
     box.innerHTML = list.map(function (c, i) {
@@ -974,14 +1004,13 @@ window.DA_RELAY = (function () {
       if (state.pending) state.pending.candidates = list;
       renderCandidates(list);
       var hint2 = $('#jCandHint');
-      if (hint2) hint2.textContent = list.length
-        ? '选一个最像的；都不合适就自己写一位。'
-        : '星海没能想出合适的人 —— 你自己写一位也很好。';
+      /* 失败时不再重复一句话：提示语由候选框里的那一行负责 */
+      if (hint2 && list.length) hint2.textContent = '选一个最像的；都不合适就自己写一位。';
       return list;
     }).catch(function (e) {
       renderCandidates([]);
       var hint3 = $('#jCandHint');
-      if (hint3) hint3.textContent = '星海没想出来（' + ET(e, '星海拥堵') + '）——你自己写一位也行。';
+      if (hint3) hint3.textContent = '星海这会儿没想出来（' + ET(e, '星海拥堵') + '）——你可以重画一批，也可以自己写一位。';
       return [];
     });
   }
@@ -1523,6 +1552,8 @@ window.DA_RELAY = (function () {
     /* 动作：点一个候选 */
     var cands = $('#jCands');
     if (cands) cands.addEventListener('click', function (e) {
+      var retry = e.target.closest && e.target.closest('.rl-cands__retry');
+      if (retry) { SND.page(); loadCandidates(); return; }
       var b = e.target.closest && e.target.closest('.rl-cand');
       if (!b) return;
       var idx = Number(b.getAttribute('data-cand'));
