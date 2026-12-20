@@ -248,3 +248,6 @@ CREATE INDEX IF NOT EXISTS da_user_devices_device_idx ON da_user_devices(device_
 ALTER TABLE da_users ADD COLUMN IF NOT EXISTS nickname text;
 ALTER TABLE da_users ADD COLUMN IF NOT EXISTS avatar text;
 ALTER TABLE da_users ADD COLUMN IF NOT EXISTS email_verified_at timestamptz;
+
+-- 2026-12-19 · 旧通道短信桥接：验证码由 WorkBuddy 代发时，记录其 verification_id
+ALTER TABLE da_otp ADD COLUMN IF NOT EXISTS ext_id text;

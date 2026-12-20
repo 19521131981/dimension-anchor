@@ -64,5 +64,11 @@
       "source": "/",
       "destination": "/hall-motion.html"
     }
+  ],
+  "crons": [
+    {
+      "path": "/api/cron-backup",
+      "schedule": "0 3 * * *"
+    }
   ]
 }

@@ -78,6 +78,19 @@ function ts(v) {
   if (/^\d+$/.test(s)) return 'to_timestamp(' + (Number(s) > 1e12 ? Number(s) / 1000 : Number(s)) + ')';
   return lit(s);
 }
+/* 新库 letters.at / updated_at / sent_at 是 bigint 毫秒时间戳（前端 Date.now() 口径），
+   旧库只有 ISO 时间戳。直接喂 num() 会得到 NaN→0，122 封信的时间与排序会全部丢失。 */
+function epochMs(v) {
+  if (v === null || v === undefined || v === '') return null;
+  const s = String(v).trim();
+  if (/^-?\d+(\.\d+)?$/.test(s)) {
+    const n = Number(s);
+    if (!Number.isFinite(n)) return null;
+    return Math.floor(n > 1e11 ? n : n * 1000);
+  }
+  const t = Date.parse(s);
+  return Number.isFinite(t) ? t : null;
+}
 function jsonOrNull(v) {
   if (!v) return 'NULL';
   try { JSON.parse(v); return lit(v) + '::jsonb'; } catch { return lit(JSON.stringify(v)) + '::jsonb'; }
@@ -207,10 +220,11 @@ sql.push(...insertSql('da_users',
   ['id', 'phone', 'email', 'status', 'legacy_id', 'created_at', 'last_login'],
   [...users.values()].map(u => ({
     id: lit(u.id), phone: u.phone ? lit(u.phone) : 'NULL', email: u.email ? lit(u.email) : 'NULL',
-    status: lit(u.status), legacy_id: lit(u.legacy_id), created_at: ts(u.created_at), last_login: ts(u.last_login)
+    status: lit(u.status), legacy_id: lit(u.legacy_id),
+    created_at: u.created_at ? ts(u.created_at) : 'now()', last_login: ts(u.last_login)
   })), ['id']));
 sql.push(...insertSql('da_user_codes', ['owner_id', 'code', 'created_at'],
-  codeRows.map(r => ({ owner_id: lit(r.owner_id), code: lit(r.code), created_at: ts(r.created_at) })), ['owner_id']));
+  codeRows.map(r => ({ owner_id: lit(r.owner_id), code: lit(r.code), created_at: r.created_at ? ts(r.created_at) : 'now()' })), ['owner_id']));
 sql.push(...insertSql('da_quota', ['owner_id', 'free_left', 'paid_left', 'chat_count', 'updated_at'],
   quotaRows.map(r => ({ owner_id: lit(r.owner_id), free_left: String(r.free_left), paid_left: String(r.paid_left),
     chat_count: String(r.chat_count), updated_at: ts(r.updated_at) })), ['owner_id']));
@@ -249,9 +263,15 @@ sql.push(...insertSql('letters', ['id', 'lid', 'user_id', 'device_id', 'directio
     reply_to: pick(r, 'reply_to', 'replyTo') ? lit(pick(r, 'reply_to', 'replyTo')) : 'NULL',
     date_key: pick(r, 'date_key', 'dateKey') ? lit(pick(r, 'date_key', 'dateKey')) : 'NULL',
     payload: jsonOrNull(pick(r, 'payload')), cards: jsonOrNull(pick(r, 'cards')),
-    at: pick(r, 'at') ? String(num(pick(r, 'at'))) : 'NULL',
-    updated_at: pick(r, 'updated_at') ? String(num(pick(r, 'updated_at'))) : 'NULL',
-    sent_at: pick(r, 'sent_at') ? String(num(pick(r, 'sent_at'))) : 'NULL'
+    /* 旧库信件用 created_at/updated_at（ISO），新库用 at/updated_at（毫秒）；
+       寄出时间 sent_at 取寄出信的 updated_at，收到信没有寄出动作故为 NULL。 */
+    at: epochMs(pick(r, 'at') || pick(r, 'created_at')) === null
+      ? 'NULL' : String(epochMs(pick(r, 'at') || pick(r, 'created_at'))),
+    updated_at: epochMs(pick(r, 'updated_at') || pick(r, 'created_at')) === null
+      ? 'NULL' : String(epochMs(pick(r, 'updated_at') || pick(r, 'created_at'))),
+    sent_at: (String(pick(r, 'direction') || '').toLowerCase() === 'out'
+      && epochMs(pick(r, 'updated_at') || pick(r, 'created_at')) !== null)
+      ? String(epochMs(pick(r, 'updated_at') || pick(r, 'created_at'))) : 'NULL'
   })), ['id']));
 sql.push(...insertSql('da_codes', ['id', 'code_hash', 'batch_id', 'label', 'hint', 'expires_at', 'max_uses', 'used_count', 'grant_days', 'disabled', 'created_at'],
   legacyCodesRaw.map(r => ({
@@ -261,6 +281,33 @@ sql.push(...insertSql('da_codes', ['id', 'code_hash', 'batch_id', 'label', 'hint
     used_count: String(num(pick(r, 'used_count'))), grant_days: String(num(pick(r, 'grant_days'))),
     disabled: bool(pick(r, 'disabled')), created_at: ts(pick(r, 'created_at'))
   })), ['code_hash']));
+/* 备份：旧库 slot/payload(text) → 新库 kind/payload(jsonb)。旧库 payload 本身就是
+   一段 JSON（DA_STORE.exportAll() 的快照），转 jsonb 后内容不丢。 */
+sql.push(...insertSql('da_backups', ['id', 'owner_id', 'kind', 'payload', 'created_at'],
+  backupsRaw.map(r => ({
+    id: String(num(pick(r, 'id'), 0) || 0) === '0' ? 'DEFAULT' : String(num(pick(r, 'id'))),
+    owner_id: pick(r, 'owner_id') ? lit(pick(r, 'owner_id')) : 'NULL',
+    kind: lit(pick(r, 'slot', 'kind') || 'main'),
+    payload: jsonOrNull(pick(r, 'payload')),
+    created_at: ts(pick(r, 'created_at'))
+  })), ['id']));
+
+/* 序列对齐：显式写入 id 后，bigserial 的 nextval 仍从 1 开始，
+   站点后续自增插入会撞主键。这里把序列推到已导入的最大 id。 */
+const seqFix = [
+  ['da_code_grants', 'id'],
+  ['da_codes', 'id'],
+  ['da_entitlements', 'id'],
+  ['da_backups', 'id'],
+  ['da_ask_log', 'id'],
+  ['da_err', 'id'],
+  ['da_visit', 'id']
+];
+for (const [tbl, col] of seqFix) {
+  /* da_code_grant_claims 是复合主键、没有 id 列，不要参与序列修正 */
+  sql.push("SELECT setval(pg_get_serial_sequence('" + tbl + "','" + col + "'), " +
+    "COALESCE((SELECT max(" + col + ") FROM " + tbl + "), 1), true);");
+}
 
 fs.writeFileSync(OUT_SQL, sql.join('\n\n') + '\n', 'utf8');
 

@@ -10,7 +10,6 @@ import path from 'node:path';
 
 const API = 'https://www.dimanchor.xyz/api/da-v2';
 const BOOT = API + '?r=ops.bootstrap';
-const TOKEN = envMap.OPS_TOKEN || '';
 const WEBHOOK = 'https://www.dimanchor.xyz/api/pay-webhook';
 const envFile = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..', 'vercel-env.txt');
 const envMap = {};
@@ -18,6 +17,7 @@ for (const line of fs.readFileSync(envFile, 'utf8').split('\n')) {
   const m = line.match(/^([A-Z0-9_]+)=(.+)$/);
   if (m && m[2]) envMap[m[1]] = m[2];
 }
+const TOKEN = envMap.OPS_TOKEN || '';
 const JWT_SECRET = envMap.JWT_SECRET;
 const WEBHOOK_SECRET = envMap.WEBHOOK_SECRET;
 const otpHash = (code, cid) => crypto.createHmac('sha256', JWT_SECRET).update(cid + ':' + code).digest('hex');

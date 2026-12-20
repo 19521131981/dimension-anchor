@@ -109,4 +109,13 @@
   });
   /* 实时传讯每写一条消息，隔一会儿就推一次 */
   setInterval(function () { run(false); }, 60000);
+
+  /* 兜底：若本脚本加载时已是登录态（事件早于本脚本注册），
+     或用户一直没触发状态变化，这里直接补跑一次。 */
+  setTimeout(function () {
+    try { if (signedIn()) run(true); } catch (e) {}
+  }, 1800);
+  window.addEventListener('load', function () {
+    setTimeout(function () { try { if (signedIn()) run(true); } catch (e) {} }, 1200);
+  });
 })();

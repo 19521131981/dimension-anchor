@@ -5,9 +5,12 @@
 
 ---
 
-## 1. 当前结果
+## 1. 当前结果（2026-12-18 更新）
 
 已完成：
+- **原实例已于 2026-12-18 13:32 自动解冻**，全量数据已导出落盘（见 `migration/数据核对报告.md`）
+- **v2 后端已部署上线并通过线上验证**：`/api/da-v2?r=llm.models` 200、`health` 正确提示缺 `DATABASE_URL`、`data.rpc` 无 token 401、`/api/pay-webhook` 无签名 401、`/api/cron-backup` 无密钥 403；旧接口与首页无回归
+- 后端为 **CommonJS + Vercel Node 运行时 (req,res)**；共享库在 `lib/da-lib.js`（不放 `api/`，避免被当成函数入口导致构建失败）
 
 - 新后端：`api/da-lib.js`、`api/da-v2.js`、`api/pay-webhook.js`、`api/cron-backup.js`
 - 新前端客户端：`site/assets/js/da-cloud-v2.js`（26 个页面已替换旧 SDK 引用，根目录/site 双副本已同步）
@@ -89,7 +92,7 @@ DATABASE_URL='postgresql://...' node migration/tests/verify-migration.mjs
 
 | 变量 | 必填 | 说明 |
 |---|---|---|
-| `DATABASE_URL` | 是 | Neon PostgreSQL 连接串 |
+| `DATABASE_URL` | 是 | Neon PostgreSQL 连接串（**当前唯一硬阻塞**） |
 | `JWT_SECRET` | 是 | JWT HS256 签名密钥，至少 32 位随机串 |
 | `OTP_SECRET` | 否 | 验证码哈希盐，默认复用 JWT_SECRET |
 | `TENCENT_SMS_SECRET_ID` | 是 | 腾讯云 SMS SecretId |
@@ -221,3 +224,64 @@ git push github main
 - 短信和邮件必须配置真实服务商凭证，否则验证码发不出去（mock 仅测试）。
 - 老用户的「用户编码」以 `da_user_codes.code` 为准；导入器会严格校验一对一关系。
 - 原 WorkBuddy 实例只保留支付下单页面，不再参与登录或用户数据读取。
+
+
+---
+
+## 11. 2026-12-18 补充说明
+
+### 已上线的 v2 接口（需填环境变量后可用）
+| 路由 | 方法 | 说明 |
+|---|---|---|
+| `/api/da-v2?r=health` | GET | 探活 |
+| `/api/da-v2?r=auth.send` | POST | 发验证码（腾讯云 SMS） |
+| `/api/da-v2?r=auth.verify` | POST | 校验并签发 JWT |
+| `/api/da-v2?r=auth.me` | GET | 查询用户与资产 |
+| `/api/da-v2?r=data.rpc` | POST | 业务接口（da_my_code / da_my_grants / da_claim_grant / da_q_get …） |
+| `/api/da-v2?r=data.table` | POST | 信件等表读写 |
+| `/api/da-v2?r=llm.models` / `llm.chat` | GET/POST | 模型直连 DeepSeek |
+| `/api/pay-webhook` | POST | 支付回调入账（HMAC 签名） |
+| `/api/cron-backup` | GET | 每日备份（Bearer `CRON_SECRET`） |
+| `/api/da-v2?r=ops.status&token=…` | GET | 运维状态（需 `OPS_TOKEN`） |
+
+### 环境变量模板
+已生成到 `migration/vercel-env.txt`（含随机密钥，已 gitignore）。
+填入 Vercel 后依次执行：建表 → `node migration/new-backend/import-legacy.mjs --apply` → `node migration/tests/verify-migration.mjs` → `npm run test:e2e` → 核对报告确认 → 切前端与 Webhook。
+
+### 运行时踩坑（已修，勿回退）
+1. Vercel Node 运行时是 `(req, res)`，**不是** Web `Request/Response`；返回 `Response` 对象会导致响应一直悬挂（连接不结束）。
+2. `api/` 目录下的每个文件都会被当成函数入口，共享库必须放 `lib/`，否则构建失败。
+3. `package.json` **不能带** `"type": "module"`，否则仓库里所有 CommonJS 函数（api/relay.js 等）会一起崩。
+4. 分享库里的 `json()/bad()` 只返回 `{status, body}`，由调用方 `res.status().json()` 输出，保持运行时无关。
+
+---
+
+## 12. 2026-12-19 增补：上云备份 / 90 天会话 / 绑定邮箱 / 人工登录码
+
+### 新增能力
+| 能力 | 说明 |
+|---|---|
+| 本机数据上云 | 新增 `da_threads`（传讯线程）、`da_readings`（解读）、`da_profiles`（角色档案）、`da_user_devices`（用户↔设备）。前端 `da-sync.js` 登录后自动上传，并把云端数据合并回本机——档案室与传讯页**无需改读取逻辑**即可看到云端那份 |
+| 本机上限放开 | threads 60→400、readings 200→1200、profiles 40→200、letters 300→800 |
+| 会话 90 天 | access 1 小时且前端 401 自动静默续期；refresh 90 天（`SESSION_ACCESS_TTL` / `SESSION_REFRESH_TTL` 可配） |
+| 绑定邮箱 | `POST /api/da-v2?r=account.bind-email`，**登录态直接绑定，不需要短信**；用户中心已加「登录邮箱」区块 |
+| 资料上云 | `POST /api/da-v2?r=account.profile`，昵称与头像存账号行，换设备保留 |
+
+### 运维工具（都走运维令牌，不进前端）
+```bash
+# 每日充值发放（写新库，约 2 秒）
+node migration/ops/grant.mjs --file bills.txt
+node migration/ops/grant.mjs --dry "DA-GWC2CM 9次"
+
+# 人工一次性登录码（不需要任何短信服务商）
+node migration/ops/make-code.mjs --phone 13892061790
+node migration/ops/make-code.mjs --email a@b.com --code 123456 --ttl 30
+```
+
+### 验收结果
+- 新功能验收 14/14：上云写入、覆盖不新增、读回、跨账号隔离、设备登记、绑定邮箱、邮箱占用冲突、资料保存、会话刷新与再刷新
+- 原有全链路 E2E 12/12：登录换 JWT → 查编码 → 读余额 → 支付回调入账 → 幂等拦截 → 错误签名拒绝
+- 单元测试 7/7
+
+### 修复记录（勿回退）
+`tableQuery` 的 insert 分支曾复用 `where()` 的参数，导致占位符整体错位（`$1` 无对应列 → PostgreSQL 42P18 类型无法推断），所有上云插入均失败。现 insert 不再携带 where 参数。

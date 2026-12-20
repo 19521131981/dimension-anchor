@@ -109,9 +109,13 @@
   function err(e) { return { data: null, error: { message: (e && e.message) || '请求失败', code: (e && e.code) || '' } }; }
 
   /* ── 数据查询构造（对齐旧 SDK 的 from().select() 形状） ── */
+  /* from() 收到的是表名字符串（旧 SDK 形状）：from('letters')。
+     早前误按对象读 t.table，导致 table 恒为 undefined、
+     请求体不带 table → 后端回「不允许访问该表」。这里两种形状都认。 */
   function Query(t) {
+    var tbl = (typeof t === 'string') ? t : (t && t.table);
     this._t = {
-      table: t.table, op: 'select', filters: [], order: [], limit: 0,
+      table: tbl, op: 'select', filters: [], order: [], limit: 0,
       rows: null, patch: null, maybeSingle: false
     };
     var self = this;
