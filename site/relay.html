@@ -18,10 +18,10 @@
 <meta name="twitter:description" content="一张牌接通一段信号，开始一场只属于你们的对话。" />
 <meta name="twitter:image" content="https://www.dimanchor.xyz/assets/media/observatory-desktop.webp?v=20261128a" />
 <meta name="description" content="DIMENSION ANCHOR 实时传讯：一张牌接通一段信号，判断像不像，然后开始一场只属于你们的对话。">
-<link rel="stylesheet" href="assets/css/relay.css?v=20261220a">
-<link rel="stylesheet" href="assets/css/ambient.css?v=20261220a">
-<link rel="stylesheet" href="assets/css/typography.css?v=20261220a">
-<link rel="stylesheet" href="assets/css/auth.css?v=20261220a">
+<link rel="stylesheet" href="assets/css/relay.css?v=20261220b">
+<link rel="stylesheet" href="assets/css/ambient.css?v=20261128f">
+<link rel="stylesheet" href="assets/css/typography.css?v=20261128f">
+<link rel="stylesheet" href="assets/css/auth.css?v=20261219a">
 <script defer src="/_vercel/insights/script.js"></script>
 </head>
 <body class="rl" data-phase="entry">
@@ -127,11 +127,11 @@
         <button class="rl-jbtn rl-jbtn--skip" type="button" id="jCandGo">按这段描述重画</button>
       </div>
       <div class="rl-name__manual" id="jManual" hidden>
-        <p class="rl-name__t2">那就自己写一位</p>
+        <p class="rl-name__t2">给 TA 起个名字</p>
         <input class="rl-name__input" id="jNameInput" type="text" maxlength="24"
                placeholder="写下 TA 的名字（也可以留空）" autocomplete="off">
         <input class="rl-name__input rl-name__input--sub" id="jNameDetail" type="text" maxlength="80"
-               placeholder="再补一点：身高、发色、喜好……（可留空）" autocomplete="off">
+               placeholder="再补一点：身高、发色、瞳色……（可留空）" autocomplete="off">
         <p class="rl-name__d">名字会进入档案室；留空也没关系，信号记得 TA 的样子。</p>
         <div class="rl-name__acts">
           <button class="rl-jbtn rl-jbtn--no" type="button" id="jNameBack">返回</button>
@@ -243,23 +243,23 @@
 
 <div class="rl-toast" id="rlToast" role="status" aria-live="polite"></div>
 
-<script src="assets/js/da-codes.js?v=20261220a"></script>
-<script src="assets/js/da-access.js?v=20261220a"></script>
-<script src="assets/js/da-link.js?v=20261220a"></script>
-<script src="assets/js/da-error-text.js?v=20261220a"></script>
-<script src="assets/js/tarot-deck.js?v=20261220a"></script>
-<script src="assets/js/tarot-deck-reversed.js?v=20261220a"></script>
-<script src="assets/js/tarot-images.js?v=20261220a"></script>
-<script src="assets/js/tarot-engine.js?v=20261220a"></script>
-<script src="assets/js/tarot-sound.js?v=20261220a"></script>
-<script src="assets/js/da-store.js?v=20261220a"></script>
-<script src="assets/js/da-archive.js?v=20261220a"></script>
-<script src="assets/js/da-cloud-config.js?v=20261220a"></script>
-<script src="assets/js/workbuddy-cloud-sdk.global.js?v=20261220a"></script>
-<script src="assets/js/da-cloud-v2.js?v=20261220a" defer></script>
-<script src="assets/js/da-auth.js?v=20261220a"></script>
-<script src="assets/js/da-usercode.js?v=20261220a"></script>
-<script src="assets/js/relay.js?v=20261220a"></script>
+<script src="assets/js/da-codes.js?v=20261129zm"></script>
+<script src="assets/js/da-access.js?v=20261204a"></script>
+<script src="assets/js/da-link.js?v=20261128f"></script>
+<script src="assets/js/da-error-text.js?v=20261128f"></script>
+<script src="assets/js/tarot-deck.js?v=20261128f"></script>
+<script src="assets/js/tarot-deck-reversed.js?v=20261128f"></script>
+<script src="assets/js/tarot-images.js?v=20261201a"></script>
+<script src="assets/js/tarot-engine.js?v=20261128f"></script>
+<script src="assets/js/tarot-sound.js?v=20261128f"></script>
+<script src="assets/js/da-store.js?v=20261219c"></script>
+<script src="assets/js/da-archive.js?v=20261130a"></script>
+<script src="assets/js/da-cloud-config.js?v=20261219b"></script>
+<script src="assets/js/workbuddy-cloud-sdk.global.js?v=20261128f"></script>
+<script src="assets/js/da-cloud-v2.js?v=20261219c" defer></script>
+<script src="assets/js/da-auth.js?v=20261219a"></script>
+<script src="assets/js/da-usercode.js?v=20261204b"></script>
+<script src="assets/js/relay.js?v=20261220b"></script>
 
 <script>
 /* 与大厅同一策略：明确选"减少"才停；系统减少动态默认降到柔和 */
@@ -271,8 +271,8 @@ try {
   if (m === 'reduced') document.querySelectorAll('video').forEach(function (v) { v.pause(); });
 } catch (e) {}
 </script>
-<script src="assets/js/media-lazy.js?v=20261220a" defer></script>
-<script src="assets/js/da-notice.js?v=20261220a" defer></script>
-<script src="assets/js/da-quota.js?v=20261220a" defer></script>
+<script src="assets/js/media-lazy.js?v=20261129g" defer></script>
+<script src="assets/js/da-notice.js?v=20261205c" defer></script>
+<script src="assets/js/da-quota.js?v=20261205a" defer></script>
 </body>
 </html>

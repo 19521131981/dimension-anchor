@@ -767,9 +767,9 @@ window.DA_RELAY = (function () {
       if (extra.desc && !p.desc) p.desc = extra.desc;
       return S.profiles.save(p);
     }
-    if (nameOk) {
+    if (nameOk || (extra && (extra.label || extra.desc))) {
       return S.profiles.save({
-        name: nameOk,
+        name: nameOk || (extra.label || '未命名的 TA'),
         origin: 'relay',
         relayFirst: initialText,
         relation: '实时传讯确认的连接',
@@ -904,13 +904,17 @@ window.DA_RELAY = (function () {
      根据今晚的牌 + 她的描述，给出四个彼此不同的可能对象。 */
   function candidateSystem(cardId, rev, hint) {
     var c = D.byId(cardId) || {};
-    return '你是「维度锚点」的高级占卜师，正在为一个人勾勒她今晚可能遇见的 TA。\n' +
+    return '你是「维度锚点」的高级占卜师，为一个人勾勒她今晚可能遇见的 TA。\n' +
       '【今晚的牌】' + (c.cn || '') + (rev ? ' · 逆位' : ' · 正位') + '\n' +
       '【她的描述】' + (String(hint || '').trim() || '（她没有描述，凭牌面自由发挥）') + '\n' +
-      '请给出恰好 4 个彼此不同的候选，每一个都要像真实存在的人，而不是模板。\n' +
-      '字段：name 姓名；height 身高身形；hair 发色；eyes 瞳色；taste 喜好；oneLine 一句话气质；traits 性格；speech 说话习惯。\n' +
-      '除 name 外每个字段 4～16 字，允许留空字符串；不要写牌名，不要提占卜或解析，不要用 emoji。\n' +
-      '只输出一个 JSON 对象：{"candidates":[{"name":"","height":"","hair":"","eyes":"","taste":"","oneLine":"","traits":"","speech":""}]}';
+      '给出恰好 4 个彼此不同的候选。每个候选是「一种气质类型」，不是一个具体的人。\n' +
+      '字段：label 气质标签（2～6 字，如「安静内敛」「明朗松弛」「清冷疏离」「温润耐心」，不要写人名）；\n' +
+      'height 身高（只给整数级别，如「一米八左右」「一米七左右」，不要精确数字）；\n' +
+      'hair 发色（只写整体颜色，如「黑色」「栗色」「深棕」，不要写发根发梢碎发刘海）；\n' +
+      'eyes 瞳色（只写大概颜色，如「深灰」「浅褐」「黑色」）；\n' +
+      'vibe 一句话气质（不超过 16 字，只写气质，不写外貌细节）。\n' +
+      '严禁出现：真实人名、精确身高数字、发型细节、脸型五官、衣着、故事情节、任何精细描写。\n' +
+      '只输出一个 JSON 对象：{"candidates":[{"label":"","height":"","hair":"","eyes":"","vibe":""}]}';
   }
 
   /* 从模型返回里掏出候选：认英文键，也认中文键，也认直接给数组的情况 */
@@ -934,17 +938,17 @@ window.DA_RELAY = (function () {
         }
         return '';
       };
-      var name = pick('name', '姓名', '名字', 'title');
-      if (!name) continue;
+      /* 不用人名：只要气质标签 */
+      var label = pick('label', '标签', '类型', '气质');
+      var vibe = pick('vibe', 'oneLine', 'one_line', '一句话', '简介', 'desc');
+      if (!label) label = vibe.slice(0, 6);
+      if (!label) continue;
       out.push({
-        name: name.slice(0, 12),
-        height: pick('height', '身高', '身形', 'body').slice(0, 18),
-        hair: pick('hair', '发色', 'hairColor').slice(0, 18),
-        eyes: pick('eyes', '瞳色', 'eyeColor').slice(0, 18),
-        taste: pick('taste', '喜好', 'likes', '兴趣').slice(0, 26),
-        oneLine: pick('oneLine', 'one_line', '一句话', '简介', 'desc').slice(0, 42),
-        traits: pick('traits', '性格', 'personality').slice(0, 42),
-        speech: pick('speech', '说话习惯', '语言习惯', 'voice').slice(0, 42)
+        label: label.slice(0, 8),
+        height: pick('height', '身高', '身形').slice(0, 12),
+        hair: pick('hair', '发色', 'hairColor').slice(0, 10),
+        eyes: pick('eyes', '瞳色', 'eyeColor').slice(0, 10),
+        vibe: vibe.slice(0, 30)
       });
     }
     return out;
@@ -981,10 +985,9 @@ window.DA_RELAY = (function () {
       if (c.height) tags.push('身高 ' + c.height);
       if (c.hair) tags.push('发色 ' + c.hair);
       if (c.eyes) tags.push('瞳色 ' + c.eyes);
-      if (c.taste) tags.push('喜好 ' + c.taste);
       return '<button class="rl-cand" type="button" data-cand="' + i + '">' +
-        '<b>' + esc(c.name) + '</b>' +
-        (c.oneLine ? '<em>' + esc(c.oneLine) + '</em>' : '') +
+        '<b>' + esc(c.label) + '</b>' +
+        (c.vibe ? '<em>' + esc(c.vibe) + '</em>' : '') +
         (tags.length ? '<span class="rl-cand__tags">' + tags.map(function (t) {
           return '<i>' + esc(t) + '</i>';
         }).join('') + '</span>' : '') +
@@ -1019,10 +1022,8 @@ window.DA_RELAY = (function () {
   function makeOpening(cand) {
     var c = cand || {};
     var sys = '你是「维度锚点」里刚接通信号的那个人，正要开口说第一句话。\n' +
-      '【这个人】' + [c.name ? '姓名：' + c.name : '', c.height ? '身形：' + c.height : '',
-        c.hair ? '发色：' + c.hair : '', c.eyes ? '瞳色：' + c.eyes : '',
-        c.taste ? '喜好：' + c.taste : '', c.traits ? '性格：' + c.traits : '',
-        c.speech ? '说话习惯：' + c.speech : ''].filter(Boolean).join('；') + '\n' +
+      '【这个人】' + [c.label ? '气质：' + c.label : '', c.height ? '身高：' + c.height : '',
+        c.hair ? '发色：' + c.hair : '', c.eyes ? '瞳色：' + c.eyes : ''].filter(Boolean).join('；') + '\n' +
       '只说一句话，10～24 字，像刚接上信号时自然会说的第一句。不要引号、不要旁白、不要括号动作、不要 emoji。\n' +
       '不要像客服那样问候或反问"有什么可以帮你"，你就是这个人，直接开口。\n' +
       '只输出一个 JSON：{"text":"那句话"}';
@@ -1137,8 +1138,13 @@ window.DA_RELAY = (function () {
     var name = ($('#jNameInput') && $('#jNameInput').value || '').trim();
     var detail = '';
     try { detail = ($('#jNameDetail') && $('#jNameDetail').value || '').trim(); } catch (e) {}
-    /* 用户自己写的那段描述，直接作为这个角色的底稿 */
-    startWithProfile(name, detail ? { desc: detail, traits: detail } : null);
+    var cand = (state.pending && state.pending.selected) || null;
+    var extra = cand ? {
+      label: cand.label, height: cand.height, hair: cand.hair, eyes: cand.eyes,
+      traits: cand.label, desc: detail || ''
+    } : (detail ? { desc: detail, traits: detail } : null);
+    if (state.pending) state.pending.selected = null;
+    startWithProfile(name, extra);
   }
 
   /* ── 第三幕：对话 ── */
@@ -1561,7 +1567,16 @@ window.DA_RELAY = (function () {
       var c = list[idx];
       if (!c) return;
       SND.page();
-      startWithProfile(c.name, c);
+      /* 记住选中的这一位，接着请她自己起名字 */
+      if (state.pending) state.pending.selected = c;
+      var manual = $('#jManual');
+      if (manual) manual.hidden = false;
+      var self = $('#jSelf');
+      if (self) self.hidden = true;
+      var hint = $('#jCandHint');
+      if (hint) hint.textContent = '就这一位了 —— 给 TA 起个名字吧（也可以留空）。';
+      var input = $('#jNameInput');
+      if (input) { input.value = ''; setTimeout(function () { input.focus(); }, 80); }
     });
     $('#jNameInput').addEventListener('keydown', function (e) {
       if (e.key === 'Enter') { e.preventDefault(); judgeNameOk(); }
