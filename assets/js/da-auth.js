@@ -680,6 +680,10 @@ window.DA_AUTH = (function () {
   }
 
   /* 邮箱 / 手机号切换条（两个入口共用） */
+  function defaultAuthTab() {
+    var d = (window.DA_CLOUD_CONFIG && window.DA_CLOUD_CONFIG.authDefault) || 'phone';
+    return d === 'email' ? 'email' : 'phone';
+  }
   function tabsHtml(active) {
     return '<div class="auth__tabs">' +
       '<button type="button" class="auth__tab' + (active === 'phone' ? ' is-on' : '') + '" data-auth-tab="phone">手机号</button>' +
@@ -782,7 +786,7 @@ window.DA_AUTH = (function () {
   function viewCode(err, keepCode) {
     var b = build();
     var p = pending || loadPending();
-    if (!p) { viewPhone(); return; }
+    if (!p) { if (defaultAuthTab() === 'email') viewLogin(); else viewPhone(); return; }
     var isPhone = p.channel === 'phone';
     var to = isPhone ? maskPhone(p.phone) : p.email;
 
@@ -1069,7 +1073,10 @@ window.DA_AUTH = (function () {
   function renderOpen() {
     if (uid()) { viewAccount(); return; }
     var p = loadPending();
-    if (p) viewCode(); else viewPhone();      /* 有未完成的挑战就直接续上 */
+    /* 有未完成的挑战就直接续上；否则按配置的默认入口开 */
+    if (p) viewCode();
+    else if (defaultAuthTab() === 'email') viewLogin();
+    else viewPhone();
   }
   function open() {
     var e = build();

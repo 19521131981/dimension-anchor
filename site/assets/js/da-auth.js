@@ -704,7 +704,7 @@ window.DA_AUTH = (function () {
     var b = build();
     b.title.textContent = '星际通行证';
     b.body.innerHTML =
-      tabsHtml(defaultAuthTab()) +
+      tabsHtml('email') +
       '<p class="auth__lead">填邮箱收一封验证码，进来的同时账号就建好了——不用设密码，也不用先注册一遍。</p>' +
       '<div class="field"><label>邮箱</label><input id="authMail" type="email" inputmode="email" autocomplete="email" placeholder="you@example.com" maxlength="80"></div>' +
       errHtml(err) +
@@ -744,7 +744,7 @@ window.DA_AUTH = (function () {
     var b = build();
     b.title.textContent = '星际通行证';
     b.body.innerHTML =
-      tabsHtml(defaultAuthTab()) +
+      tabsHtml('phone') +
       '<p class="auth__lead">填手机号收一条验证码，进来的同时账号就建好了——不用设密码，也不用先注册一遍。</p>' +
       '<div class="field"><label>手机号</label><input id="authPhone" type="tel" inputmode="numeric" autocomplete="tel" placeholder="11 位手机号" maxlength="11"></div>' +
       errHtml(err) +
@@ -786,7 +786,7 @@ window.DA_AUTH = (function () {
   function viewCode(err, keepCode) {
     var b = build();
     var p = pending || loadPending();
-    if (!p) { viewPhone(); return; }
+    if (!p) { if (defaultAuthTab() === 'email') viewLogin(); else viewPhone(); return; }
     var isPhone = p.channel === 'phone';
     var to = isPhone ? maskPhone(p.phone) : p.email;
 
@@ -1073,7 +1073,10 @@ window.DA_AUTH = (function () {
   function renderOpen() {
     if (uid()) { viewAccount(); return; }
     var p = loadPending();
-    if (p) viewCode(); else viewPhone();      /* 有未完成的挑战就直接续上 */
+    /* 有未完成的挑战就直接续上；否则按配置的默认入口开 */
+    if (p) viewCode();
+    else if (defaultAuthTab() === 'email') viewLogin();
+    else viewPhone();
   }
   function open() {
     var e = build();
