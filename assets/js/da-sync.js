@@ -18,8 +18,19 @@
   function signedIn() {
     try { return !!(window.DA_AUTH && DA_AUTH.uid && DA_AUTH.uid()); } catch (e) { return false; }
   }
+  /* 设备 ID 必须在这里也能生成：
+     原来只有 da-mail.js（写信页）会写 DA2_DEVICE_ID，
+     而 da-sync.js 挂在 index.html 上先加载 —— 用户没进过写信页就没有 ID，
+     device() 直接 return，设备登记（换设备恢复历史）永远不发生。 */
   function deviceId() {
-    try { return localStorage.getItem('DA2_DEVICE_ID') || ''; } catch (e) { return ''; }
+    try {
+      var v = localStorage.getItem('DA2_DEVICE_ID');
+      if (!v) {
+        v = 'dv_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 10);
+        localStorage.setItem('DA2_DEVICE_ID', v);
+      }
+      return v;
+    } catch (e) { return ''; }
   }
 
   var busy = false, lastRun = 0, lastPush = 0;
