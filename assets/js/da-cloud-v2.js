@@ -115,7 +115,7 @@
   function Query(t) {
     var tbl = (typeof t === 'string') ? t : (t && t.table);
     this._t = {
-      table: tbl, op: 'select', filters: [], order: [], limit: 0,
+      table: tbl, op: null, filters: [], order: [], limit: 0,
       rows: null, patch: null, maybeSingle: false
     };
     var self = this;
@@ -129,7 +129,12 @@
     this.order = function (c, o) { self._t.order.push({ col: c, desc: !!(o && o.ascending === false) }); return self; };
     this.limit = function (n) { self._t.limit = Number(n) || 0; return self; };
     this.range = function (a, b) { self._t.limit = Number(b) - Number(a) + 1; return self; };
-    this.select = function () { if (self._t.op !== 'select') self._t.op = 'select'; return self; };
+    /* select() 在旧 SDK 里是「取结果集」，可以跟在 insert/update/delete 后面
+       （旧语义是「插入并返回」）。所以这里不能把 op 改回 select ——
+       一旦改成 select，请求体带着 rows 发出，后端按查询处理，
+       看起来 200 返回一行，实际什么都没写入（草稿保存失败的真凶）。
+       改成：只在还没设置过写操作时，才把 op 定为 select。 */
+    this.select = function () { if (!self._t.op) self._t.op = 'select'; return self; };
     this.insert = function (rows) { self._t.op = 'insert'; self._t.rows = rows; return self; };
     this.update = function (patch) { self._t.op = 'update'; self._t.patch = patch; return self; };
     this.delete = function () { self._t.op = 'delete'; return self; };

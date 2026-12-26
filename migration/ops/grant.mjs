@@ -86,16 +86,60 @@ for (const p of parsed) {
   toInsert.push(p);
 }
 
-/* 3) 批量写入 */
+/* 3) 批量写入
+   踩过的坑：批量 INSERT 拼成一条长语句经 ops.bootstrap 转发时，
+   进程可能被 SIGTERM 打断（请求已发出、响应没回来），结果一条没落库。
+   现在改成：逐条 INSERT（短语句不易被中断）→ 写完立刻回查核对 →
+   漏掉的补写 → 再查一次确认。宁可多几次往返，也不能再出现「以为发了其实没发」。 */
 if (toInsert.length && !dry) {
-  const values = [], params = [];
-  toInsert.forEach((p, i) => {
-    const b = i * 4 + 1;
-    values.push('($' + b + ',$' + (b + 1) + ',$' + (b + 2) + ',$' + (b + 3) + ',$' + (toInsert.length * 4 + 1) + ')');
-    params.push(p.code, p.uses, p.line, batch);
-  });
-  params.push('ops-grant');
-  await sql('INSERT INTO da_code_grants(code,uses,note,batch,granted_by) VALUES ' + values.join(','), params);
+  const written = [];
+  for (const p of toInsert) {
+    try {
+      await sql(
+        'INSERT INTO da_code_grants(code,uses,note,batch,granted_by) VALUES ($1,$2,$3,$4,$5)',
+        [p.code, p.uses, p.line, batch, 'ops-grant']
+      );
+      written.push(p.code);
+    } catch (e) {
+      console.error('  （写入失败，稍后核对补写：' + p.code + ' → ' + (e && e.message ? e.message : e) + '）');
+    }
+  }
+
+  /* 回查核对：哪些真的落库了 */
+  const landed = await sql(
+    'SELECT code FROM da_code_grants WHERE batch=$1 AND code = ANY($2::text[])',
+    [batch, toInsert.map(p => p.code)]
+  ).catch(() => []);
+  const landedSet = new Set((landed || []).map(r => r.code));
+  const missing = toInsert.filter(p => !landedSet.has(p.code));
+  if (missing.length) {
+    console.error('  （核对发现 ' + missing.length + ' 条未落库，正在补写：' + missing.map(m => m.code).join(', ') + '）');
+    for (const p of missing) {
+      try {
+        await sql(
+          'INSERT INTO da_code_grants(code,uses,note,batch,granted_by) VALUES ($1,$2,$3,$4,$5)',
+          [p.code, p.uses, p.line, batch, 'ops-grant']
+        );
+      } catch (e) {
+        console.error('  （补写仍失败：' + p.code + ' → ' + (e && e.message ? e.message : e) + '）');
+      }
+    }
+    /* 最后再确认一次，把真实状态报给调用方 */
+    const final = await sql(
+      'SELECT code FROM da_code_grants WHERE batch=$1 AND code = ANY($2::text[])',
+      [batch, toInsert.map(p => p.code)]
+    ).catch(() => []);
+    const finalSet = new Set((final || []).map(r => r.code));
+    const stillMissing = toInsert.filter(p => !finalSet.has(p.code));
+    if (stillMissing.length) {
+      console.error('\n!! 以下 ' + stillMissing.length + ' 条确认未落库，请手动执行 SQL：');
+      stillMissing.forEach(p => {
+        console.error("   INSERT INTO da_code_grants(code,uses,note,batch,granted_by) VALUES ('" +
+          p.code + "'," + p.uses + ",'" + p.line.replace(/'/g, "''") + "','" + batch + "','ops-grant');");
+      });
+      process.exitCode = 3;
+    }
+  }
 }
 for (const p of toInsert) granted.push(p.code + ' + ' + p.uses + '次');
 
