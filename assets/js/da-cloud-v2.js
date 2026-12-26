@@ -172,6 +172,24 @@
         } catch (e2) { return err(e2); }
       }).then(ok, fail);
     };
+    /* Query 必须同时像 Promise 一样能用：da-sync.js 等地方会直接
+       .then(...).catch(...)，或者先 .catch(...) 再 .then(...)。
+       缺 catch 时会抛 "p.catch is not a function"，
+       整个上云同步（线程/解读/档案/设备登记）就静默失败。 */
+    this.catch = function (fail) {
+      return new Promise(function (resolve, reject) {
+        self.then(function (v) { resolve(v); }, function (e) {
+          try { resolve(fail ? fail(e) : undefined); }
+          catch (e2) { reject(e2); }
+        });
+      });
+    };
+    this.finally = function (fn) {
+      return this.then(
+        function (v) { try { fn(); } catch (e) {} return v; },
+        function (e) { try { fn(); } catch (e2) {} throw e; }
+      );
+    };
   }
 
   /* ── 客户端 ── */
