@@ -1644,6 +1644,16 @@ window.DA_RELAY = (function () {
     } else {
       renderEntry();
     }
+    /* 云端同步把数据拉回本机后重画入口：
+       「曾经接通过的信号」读的是本机 store，
+       数据晚到时第一次渲染会是空的（尤其换设备/清缓存后）。 */
+    document.addEventListener('da:sync', function () {
+      try {
+        var q2 = new URLSearchParams(location.search);
+        if (q2.get('fresh') === '1' && q2.get('card')) renderJudge();
+        else renderEntry();
+      } catch (e) {}
+    });
   }
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot);
