@@ -99,16 +99,20 @@
   }
 
   /* 派发同步完成信号。
-     必须在数据写回本机之后、并且等下一帧再派：
+     必须在数据写回本机之后、并且延后一点再派：
      页面里的档案室等模块靠这个信号重画，而它们是同步脚本（解析时立即执行），
      而本文件是 defer —— 同步可能跑得比它们的监听器注册还早，
-     事件早到就丢了，页面会一直停在「档案室的门还封着」。 */
+     事件早到就丢了，页面会一直停在「档案室的门还封着」。
+
+     用 setTimeout 而不是 requestAnimationFrame：
+     rAF 在页面不可见（切到别的标签页）时会被挂起，
+     用户回来时信号就永远不来了。用定时器不受可见性影响。 */
   function announce() {
     var fire = function () {
       try { window.dispatchEvent(new CustomEvent('da:sync', { detail: { at: Date.now() } })); } catch (e) {}
     };
-    if (typeof requestAnimationFrame === 'function') requestAnimationFrame(function () { requestAnimationFrame(fire); });
-    else setTimeout(fire, 60);
+    setTimeout(fire, 250);
+    setTimeout(fire, 1500);
   }
 
   function run(force) {
