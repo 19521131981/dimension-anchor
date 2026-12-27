@@ -35,17 +35,47 @@
 
   var busy = false, lastRun = 0, lastPush = 0;
 
+  /* 清理「不属于当前账号」的云端记录 → 已并入 pull() 末尾的 sweep()，
+     判据是「云端返回的 id 清单」，比单看 ownerId 可靠
+     （漏洞期间误拉进来的记录没有 ownerId 标记）。 */
+
   function pull() {
     var c = client(), st = S();
     if (!c || !c.database || !st) return Promise.resolve(0);
+    var au = window.DA_AUTH;
+    var me = (au && au.uid) ? au.uid() : '';
     var n = 0;
+    /* 云端返回的 id 集合 = 「属于我的」的权威清单。
+       本机里不在这份清单里的记录，就是漏洞期间误拉进来的别人的数据，
+       同步完直接清掉（用户的记录 push 时已上云，会出现在清单里）。 */
+    var mineIds = { threads: {}, readings: {}, profiles: {} };
+
+    function sweep(kind, bucket) {
+      if (!bucket || !bucket.list || !bucket.remove) return 0;
+      var set = mineIds[kind];
+      var arr = (bucket.list() || []).slice();
+      var gone = 0;
+      arr.forEach(function (r) {
+        if (!r || !r.id) return;
+        if (set[r.id]) return;                 /* 我的 → 保留 */
+        if (r.ownerId && r.ownerId !== me) {   /* 明确是别人的 → 删 */
+          try { bucket.remove(r.id); gone++; } catch (e) {}
+        }
+      });
+      return gone;
+    }
+
     return c.database.from('da_threads').select('*').then(function (r) {
       ((r && r.data) || []).forEach(function (t) {
         if (!t || !t.id) return;
+        /* 只接受属于自己的行 */
+        if (t.user_id && me && t.user_id !== me) return;
+        mineIds.threads[t.id] = 1;
         if (st.threads.upsert) st.threads.upsert({
           id: t.id, title: t.title || '', profileId: t.profile_id || '',
           readingId: t.reading_id || '', link: t.link || {}, messages: t.messages || [],
-          note: t.note || '', at: t.at || 0, updatedAt: t.updated_at || t.at || 0
+          note: t.note || '', at: t.at || 0, updatedAt: t.updated_at || t.at || 0,
+          ownerId: t.user_id || me || ''
         });
         n++;
       });
@@ -53,16 +83,31 @@
     }).then(function (r) {
       ((r && r.data) || []).forEach(function (x) {
         if (!x || !x.id || !st.readings.save) return;
-        st.readings.save(Object.assign({}, x.payload || {}, { id: x.id, at: x.at || 0 }));
+        if (x.user_id && me && x.user_id !== me) return;
+        mineIds.readings[x.id] = 1;
+        st.readings.save(Object.assign({}, x.payload || {}, { id: x.id, at: x.at || 0, ownerId: x.user_id || me || '' }));
         n++;
       });
       return c.database.from('da_profiles').select('*');
     }).then(function (r) {
       ((r && r.data) || []).forEach(function (x) {
         if (!x || !x.id || !st.profiles.save) return;
-        st.profiles.save(Object.assign({}, x.payload || {}, { id: x.id }));
+        if (x.user_id && me && x.user_id !== me) return;
+        mineIds.profiles[x.id] = 1;
+        st.profiles.save(Object.assign({}, x.payload || {}, { id: x.id, ownerId: x.user_id || me || '' }));
         n++;
       });
+      /* 清掉本机里属于别人的记录 */
+      var gone = 0;
+      gone += sweep('threads', st.threads);
+      gone += sweep('readings', st.readings);
+      gone += sweep('profiles', st.profiles);
+      if (gone) {
+        try {
+          console.warn('[da-sync] 已清理本机里属于其他账号的记录 ' + gone + ' 条');
+          window.dispatchEvent(new CustomEvent('da:purged', { detail: { removed: gone } }));
+        } catch (e) {}
+      }
       return n;
     }).catch(function () { return 0; });
   }
@@ -70,17 +115,22 @@
   function push() {
     var c = client(), st = S();
     if (!c || !c.database || !st) return Promise.resolve(0);
-    var t = (st.threads.list() || []).map(function (x) {
+    var au = window.DA_AUTH;
+    var me = (au && au.uid) ? au.uid() : '';
+    /* 只推属于自己的：漏洞期间本机可能混进别人的记录，
+       推上去等于把别人的聊天写进云端（后端会按 user_id 覆盖，但记录 id 会残留）。 */
+    function mine(r) { return !me || !r.ownerId || r.ownerId === me; }
+    var t = (st.threads.list() || []).filter(mine).map(function (x) {
       return {
         id: x.id, title: x.title || '', profile_id: x.profileId || '', reading_id: x.readingId || '',
         link: x.link || {}, messages: x.messages || [], note: x.note || '',
         at: x.at || 0, updated_at: x.updatedAt || x.at || 0
       };
     });
-    var rd = (st.readings.list() || []).map(function (x) {
+    var rd = (st.readings.list() || []).filter(mine).map(function (x) {
       return { id: x.id, payload: x, at: x.at || 0 };
     });
-    var pf = (st.profiles.list() || []).map(function (x) {
+    var pf = (st.profiles.list() || []).filter(mine).map(function (x) {
       return { id: x.id, payload: x, at: x.createdAt || x.at || 0 };
     });
     var jobs = [];
@@ -124,7 +174,10 @@
     if (busy || !signedIn()) return Promise.resolve(0);
     if (!force && Date.now() - lastRun < 30000) return Promise.resolve(0);
     busy = true; lastRun = Date.now();
-    return device().then(pull).then(push).then(function (n) {
+    /* 先 push 再 pull：
+       用户刚在本机新建的记录先上云，pull 的「云端 id 清单」才会包含它，
+       否则会被当成外来数据清掉。 */
+    return device().then(push).then(pull).then(function (n) {
       busy = false; lastPush = Date.now();
       announce();
       return n;
