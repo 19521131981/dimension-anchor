@@ -66,20 +66,41 @@
       return c.database.rpc('da_foreign_check', { kind: kind, ids: byKind[kind] })
         .then(function (r) {
           var f = (r && r.data && r.data.foreign) || [];
-          if (!f.length) return { ok: true, gone: 0 };
           var bucket = st[kind];
-          if (!bucket || !bucket.remove) return { ok: true, gone: 0 };
-          var n = 0;
-          f.forEach(function (id) { try { bucket.remove(id); n++; } catch (e) {} });
-          return { ok: true, gone: n };
+          var mineSet = mineIds[kind] || {};
+          var gone = 0, claimed = 0;
+          if (bucket) {
+            /* 云端确认「存在但不属于我」→ 外来数据，删 */
+            f.forEach(function (id) { try { bucket.remove(id); gone++; } catch (e) {} });
+            /* 云端查无此条 → 本机自建、只是还没上云 → 认领（打 local 标记），
+               这样 push 能把它推上去、显示层也能认出它是我的。
+               （在云端清单里的本来就属于我，不用动。） */
+            byKind[kind].forEach(function (id) {
+              if (f.indexOf(id) >= 0 || mineSet[id]) return;
+              try {
+                var rec = bucket.get ? bucket.get(id) : null;
+                if (!rec) return;
+                if (bucket.patch) bucket.patch(id, { local: true });
+                else if (bucket.save) bucket.save(Object.assign({}, rec, { local: true }));
+                claimed++;
+              } catch (e) {}
+            });
+          }
+          return { ok: true, gone: gone, claimed: claimed };
         })
-        .catch(function () { return { ok: false, gone: 0 }; });
+        .catch(function () { return { ok: false, gone: 0, claimed: 0 }; });
     });
     return Promise.all(jobs).then(function (a) {
       /* 只有全部问成功，才敢在 push 时认领无标记记录 */
       var allOk = a.every(function (x) { return x && x.ok; });
       if (allOk) reconciled = true;
       var gone = a.reduce(function (x, y) { return x + (y && y.gone ? y.gone : 0); }, 0);
+      var claimed = a.reduce(function (x, y) { return x + (y && y.claimed ? y.claimed : 0); }, 0);
+      if (claimed) {
+        try {
+          console.warn('[da-sync] 已认领本机记录 ' + claimed + ' 条（将上传到云端）');
+        } catch (e) {}
+      }
       if (gone) {
         try {
           console.warn('[da-sync] 已清理本机里属于其他账号的记录 ' + gone + ' 条');
