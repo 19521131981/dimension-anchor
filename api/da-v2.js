@@ -97,6 +97,9 @@ async function handler(req, res) {
     if (route === 'data.table' && req.method === 'POST') {
       const body = bodyOf(req);
       const user = await requireUser(req);
+      /* 未登录一律拒绝：以前是继续往下查，where() 又不加归属条件，
+         结果任何人不带 token 就能读到所有用户的传讯记录与角色档案。 */
+      if (!user) return send(res, bad('请先登录', 401, 'UNAUTHENTICATED'));
       const data = await tableQuery(body, user);
       return send(res, json({ data, error: null }));
     }
