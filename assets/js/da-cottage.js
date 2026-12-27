@@ -374,6 +374,8 @@ window.DA_COTTAGE = (function () {
     startFalling();
     paintLetters();
     if (window.DA_AUTH) DA_AUTH.onChange(function () { paintLetters(); });
+    /* 云端同步拉回数据后重画信件（换设备时第一次是空的） */
+    document.addEventListener('da:sync', function () { try { paintLetters(); } catch (e) {} });
   }
 
   return {

@@ -98,15 +98,28 @@
     return c.database.from('da_user_devices').insert([{ device_id: id }]).select().catch(function () {});
   }
 
+  /* 派发同步完成信号。
+     必须在数据写回本机之后、并且等下一帧再派：
+     页面里的档案室等模块靠这个信号重画，而它们是同步脚本（解析时立即执行），
+     而本文件是 defer —— 同步可能跑得比它们的监听器注册还早，
+     事件早到就丢了，页面会一直停在「档案室的门还封着」。 */
+  function announce() {
+    var fire = function () {
+      try { window.dispatchEvent(new CustomEvent('da:sync', { detail: { at: Date.now() } })); } catch (e) {}
+    };
+    if (typeof requestAnimationFrame === 'function') requestAnimationFrame(function () { requestAnimationFrame(fire); });
+    else setTimeout(fire, 60);
+  }
+
   function run(force) {
     if (busy || !signedIn()) return Promise.resolve(0);
     if (!force && Date.now() - lastRun < 30000) return Promise.resolve(0);
     busy = true; lastRun = Date.now();
     return device().then(pull).then(push).then(function (n) {
       busy = false; lastPush = Date.now();
-      try { window.dispatchEvent(new CustomEvent('da:sync', { detail: { at: lastPush } })); } catch (e) {}
+      announce();
       return n;
-    }).catch(function () { busy = false; return 0; });
+    }).catch(function () { busy = false; announce(); return 0; });
   }
 
   window.DA_SYNC = { pull: pull, push: push, run: run };

@@ -378,10 +378,14 @@ window.DA_ARCHIVE_UI = (function () {
 
   /* 云端同步把数据拉回本机后要重画一次：
      档案室渲染的是本机 store，新设备/清过缓存时首次渲染是空的，
-     等 da-sync 拉回来才得有内容。 */
+     等 da-sync 拉回来才得有内容。
+     监听器注册后再主动补画一次：同步可能在监听器注册前就完成了，
+     那时事件已经错过，页面会一直停在「档案室的门还封着」。 */
   document.addEventListener('da:sync', function () {
     try { refresh(); } catch (e) {}
   });
+  setTimeout(function () { try { refresh(); } catch (e) {} }, 1500);
+  setTimeout(function () { try { refresh(); } catch (e) {} }, 4000);
 
   return { refresh: refresh };
 })();
