@@ -384,6 +384,9 @@ window.DA_ARCHIVE_UI = (function () {
   document.addEventListener('da:sync', function () {
     try { refresh(); } catch (e) {}
   });
+  window.addEventListener('da:sync', function () {
+    try { refresh(); } catch (e) {}
+  });
   setTimeout(function () { try { refresh(); } catch (e) {} }, 1500);
   setTimeout(function () { try { refresh(); } catch (e) {} }, 4000);
 

@@ -109,6 +109,11 @@
      用户回来时信号就永远不来了。用定时器不受可见性影响。 */
   function announce() {
     var fire = function () {
+      /* 必须用 document 派发：全站其它事件（da:authchange / da:claimed）
+         都是 document.dispatchEvent + document.addEventListener 配对。
+         用 window.dispatchEvent 的话，document 上的监听器收不到 ——
+         事件只在 window 这一层触发，不会往下传到 document。 */
+      try { document.dispatchEvent(new CustomEvent('da:sync', { detail: { at: Date.now() } })); } catch (e) {}
       try { window.dispatchEvent(new CustomEvent('da:sync', { detail: { at: Date.now() } })); } catch (e) {}
     };
     setTimeout(fire, 250);
