@@ -110,29 +110,40 @@
       if (!c || !c.database || typeof c.database.rpc !== 'function') return null;
       return c.database.rpc('da_my_message');
     }).then(function (r) {
-      var msg = r && r.data;
-      if (!msg || typeof msg !== 'object') return;
-      var id = String(msg.id || '');
-      if (!id) return;
-      var seenKey = 'DA_USER_MSG_' + id;
-      try { if (localStorage.getItem(seenKey) === '1') return; } catch (e) {}
-      var tries = 0;
-      function place() {
-        if (document.getElementById('danoticeLive')) {
-          if (tries++ < 20) setTimeout(place, 350);
-          return;
+      var raw = r && r.data;
+      if (!raw) return;
+      /* 服务端可能返回单条对象（旧）或数组（队列，可攒多条提醒） */
+      var list = Array.isArray(raw) ? raw : [raw];
+      var msgs = list.filter(function (m) { return m && typeof m === 'object' && m.id; });
+      if (!msgs.length) return;
+      var idx = 0;
+      function next() {
+        if (idx >= msgs.length) return;
+        var msg = msgs[idx++];
+        var id = String(msg.id || '');
+        var seenKey = 'DA_USER_MSG_' + id;
+        try { if (localStorage.getItem(seenKey) === '1') { next(); return; } } catch (e) {}
+        var tries = 0;
+        function place() {
+          if (document.getElementById('danoticeLive')) {
+            if (tries++ < 20) setTimeout(place, 350);
+            return;
+          }
+          var shown = showCard({
+            kicker: msg.kicker || 'A NOTE FOR YOU',
+            title: msg.title || '',
+            body: msg.body || '',
+            button: msg.button || '收下了'
+          });
+          if (shown) {
+            try { localStorage.setItem(seenKey, '1'); } catch (e) {}
+            /* 这张收下了才弹下一张 */
+            setTimeout(next, 700);
+          }
         }
-        var shown = showCard({
-          kicker: msg.kicker || 'A NOTE FOR YOU',
-          title: msg.title || '',
-          body: msg.body || '',
-          button: msg.button || '收下了'
-        });
-        if (shown) {
-          try { localStorage.setItem(seenKey, '1'); } catch (e) {}
-        }
+        setTimeout(place, 1400);
       }
-      setTimeout(place, 1400);
+      next();
     }).catch(function () {}).then(function () { noteBusy = false; });
   }
 
