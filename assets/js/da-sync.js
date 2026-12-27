@@ -120,4 +120,23 @@
   });
   /* 实时传讯每写一条消息，隔一会儿就推一次 */
   setInterval(function () { run(false); }, 60000);
+
+  /* 加载即补跑：da:authchange 只在登录态"变化"时派发。
+     用户直接打开档案室/小屋这类页面时，登录态是从 localStorage 恢复的，
+     事件可能在我们这个脚本落地之前就过去了 —— 于是页面一直等那 60 秒定时器，
+     新设备或清过缓存的用户看到的档案室是空的。
+     这里主动跑一次：登录态就绪后立刻把云端数据拉回本机。 */
+  function kick() {
+    var au = window.DA_AUTH;
+    var ready = au && au.init ? au.init() : Promise.resolve(null);
+    ready.then(function () {
+      if (!signedIn()) return;
+      run(true);
+    }).catch(function () {});
+  }
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', kick);
+  } else {
+    kick();
+  }
 })();

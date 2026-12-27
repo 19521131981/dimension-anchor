@@ -353,6 +353,8 @@ window.DA_ARCHIVE_UI = (function () {
   }
 
   /* ══ 启动 ══ */
+  function refresh() { A.unlocked() ? renderOpen() : renderLocked(); }
+
   function boot() {
     $('#arPop').addEventListener('click', function (e) {
       if (e.target.closest('[data-ar-close]')) closePop();
@@ -374,5 +376,12 @@ window.DA_ARCHIVE_UI = (function () {
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot);
   else boot();
 
-  return { refresh: function () { A.unlocked() ? renderOpen() : renderLocked(); } };
+  /* 云端同步把数据拉回本机后要重画一次：
+     档案室渲染的是本机 store，新设备/清过缓存时首次渲染是空的，
+     等 da-sync 拉回来才得有内容。 */
+  document.addEventListener('da:sync', function () {
+    try { refresh(); } catch (e) {}
+  });
+
+  return { refresh: refresh };
 })();
