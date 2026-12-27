@@ -38,29 +38,56 @@
   /* 云端返回的 id 集合 = 「属于我的」的权威清单。
      ★ 判据是「不在清单里」，不是「ownerId 不对」——
      漏洞期间误拉进来的记录既没有 ownerId 也没有在清单里，
-     只看 ownerId 会漏掉它们（这是第一版清理逻辑没生效的原因）。
-     不在清单里的本机记录就是外来数据（用户自己的记录 push 时已上云，会在清单里）。 */
+     只看 ownerId 会漏掉它们（这是第一版清理逻辑没生效的原因）。 */
   var mineIds = { threads: {}, readings: {}, profiles: {} };
+  /* reconcileLocal 是否成功跑过（决定 push 时敢不敢认领无标记记录） */
+  var reconciled = false;
 
-  function sweepAll(st, me) {
-    if (!st || !me) return 0;
-    var gone = 0;
+  /* 向云端确认「哪些 id 存在但不属于我」。
+     云端只回答 yes/no，不返回任何他人的内容。
+     - 云端说「存在但不属于我」→ 漏洞期间误拉进来的外来数据 → 删
+     - 云端说「查无此条」→ 本机自建、只是还没上云 → 保留，等 push 认领上去 */
+  function reconcileLocal(st) {
+    var c = client();
+    if (!c || !c.database || typeof c.database.rpc !== 'function') return Promise.resolve(0);
+    var byKind = { threads: [], readings: [], profiles: [] };
     ['threads', 'readings', 'profiles'].forEach(function (kind) {
       var bucket = st[kind];
-      if (!bucket || !bucket.list || !bucket.remove) return;
-      var set = mineIds[kind];
-      var arr = (bucket.list() || []).slice();
-      arr.forEach(function (r) {
-        if (!r || !r.id) return;
-        if (r.local) return;                         /* 本机新建的 → 保留 */
-        if (set[r.id]) return;                       /* 在云端清单里 → 是我的 */
-        if (r.ownerId && r.ownerId === me) return;   /* 明确是我的 */
-        /* 剩下的：既没有 local 标记、又不在我的云端清单里
-           = 漏洞期间从全站误拉进来的他人记录 → 删 */
-        try { bucket.remove(r.id); gone++; } catch (e) {}
+      if (!bucket || !bucket.list) return;
+      (bucket.list() || []).forEach(function (r) {
+        if (!r || !r.id || r.local) return;
+        if (r.ownerId) return;                 /* 已有归属，不动 */
+        byKind[kind].push(r.id);
       });
     });
-    return gone;
+    var kinds = Object.keys(byKind).filter(function (k) { return byKind[k].length; });
+    if (!kinds.length) { reconciled = true; return Promise.resolve(0); }
+    var jobs = kinds.map(function (kind) {
+      return c.database.rpc('da_foreign_check', { kind: kind, ids: byKind[kind] })
+        .then(function (r) {
+          var f = (r && r.data && r.data.foreign) || [];
+          if (!f.length) return { ok: true, gone: 0 };
+          var bucket = st[kind];
+          if (!bucket || !bucket.remove) return { ok: true, gone: 0 };
+          var n = 0;
+          f.forEach(function (id) { try { bucket.remove(id); n++; } catch (e) {} });
+          return { ok: true, gone: n };
+        })
+        .catch(function () { return { ok: false, gone: 0 }; });
+    });
+    return Promise.all(jobs).then(function (a) {
+      /* 只有全部问成功，才敢在 push 时认领无标记记录 */
+      var allOk = a.every(function (x) { return x && x.ok; });
+      if (allOk) reconciled = true;
+      var gone = a.reduce(function (x, y) { return x + (y && y.gone ? y.gone : 0); }, 0);
+      if (gone) {
+        try {
+          console.warn('[da-sync] 已清理本机里属于其他账号的记录 ' + gone + ' 条');
+          window.dispatchEvent(new CustomEvent('da:purged', { detail: { removed: gone } }));
+        } catch (e) {}
+      }
+      return gone;
+    });
   }
 
   function pull() {
@@ -113,14 +140,15 @@
     var au = window.DA_AUTH;
     var me = (au && au.uid) ? au.uid() : '';
     /* 只推属于自己的。
-       判据：①本机新建的（local 标记）②在云端 id 清单里的（说明是我的）。
-       没有 local 标记又不在清单里的 = 漏洞期间误拉进来的外来数据，
-       既不能推（会把别人的聊天写进云端）也不能留（sweep 会删掉）。 */
+       reconcileLocal() 已经把「云端存在但不属于我」的记录删掉了，
+       剩下的无标记记录 = 本机自建、只是还没上云 → 可以认领推上去。
+       ★ 但只有在 reconcileLocal 成功跑过时才敢放宽 ——
+         万一它失败（网络问题），无标记的记录可能还是外来数据，这时推上去就污染云端了。 */
     function mine(r) {
       if (!me) return false;
       if (r.local) return true;
       if (r.ownerId) return r.ownerId === me;
-      return !!mineIds.threads[r.id];
+      return reconciled;   /* 确认过云端没有「别人的同名记录」 */
     }
     var t = (st.threads.list() || []).filter(mine).map(function (x) {
       return {
@@ -189,31 +217,19 @@
     var st = S();
     var au = window.DA_AUTH;
     var me = (au && au.uid) ? au.uid() : '';
-    /* 先 push 再 pull：
-       用户刚在本机新建的记录先上云，pull 的「云端 id 清单」才会包含它，
-       否则会被当成外来数据清掉。 */
-    return device().then(push).then(pull).then(function (n) {
-      busy = false; lastPush = Date.now();
-      /* 清理本机里不属于当前账号的记录（漏洞期间误拉进来的）。
-         放在 push + pull 之后：此时云端 id 清单才是可靠的判据。
-         只有云端确实返回了我的数据时才清扫 ——
-         万一 pull 失败拿到空清单，清扫会把用户自己的本机记录也删掉。 */
-      var gone = 0;
-      try {
-        var gotMine = (mineIds.threads && Object.keys(mineIds.threads).length) ||
-                      (mineIds.profiles && Object.keys(mineIds.profiles).length) ||
-                      (mineIds.readings && Object.keys(mineIds.readings).length);
-        if (gotMine) gone = sweepAll(st, me);
-      } catch (e) {}
-      if (gone) {
-        try {
-          console.warn('[da-sync] 已清理本机里属于其他账号的记录 ' + gone + ' 条');
-          window.dispatchEvent(new CustomEvent('da:purged', { detail: { removed: gone } }));
-        } catch (e) {}
-      }
-      announce();
-      return n;
-    }).catch(function () { busy = false; announce(); return 0; });
+    /* 顺序：先问云端「哪些是我本机的外来数据」并清掉 →
+       再 push（把本机自建的认领上云）→ 再 pull（拉回云端最新）。
+       这样既不会把别人的记录推上云，也不会把用户自己的本机记录误删。 */
+    return device()
+      .then(function () { return reconcileLocal(st); })
+      .then(push)
+      .then(pull)
+      .then(function () {
+        busy = false; lastPush = Date.now();
+        announce();
+        return 0;
+      })
+      .catch(function () { busy = false; announce(); return 0; });
   }
 
   window.DA_SYNC = { pull: pull, push: push, run: run };

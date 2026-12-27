@@ -40,8 +40,9 @@ window.DA_ARCHIVE = (function () {
     var m = me();
     if (rec.local) return true;                 /* 本机新建的 */
     if (rec.ownerId) return !!m && rec.ownerId === m;
-    /* 没有标记的：登录后视为不可信（可能是漏洞期间拉进来的），未登录也视为不可信。
-       本机自建但没标记的老数据会暂时看不到 —— 等同步时补上 local/ownerId 即可恢复。 */
+    /* 没有标记的老数据：只有当云端确认它「存在且属于我」时才可信。
+       da-sync 拉回来的记录会带 ownerId，所以这里到不了的通常就是外来数据。 */
+    if (rec.mine === true) return true;
     return false;
   }
   function myList(bucket) {
