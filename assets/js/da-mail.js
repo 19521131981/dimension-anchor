@@ -58,7 +58,12 @@ window.DA_MAIL = (function () {
       char_id: rec.charId || '', char_name: rec.charName || '', relation_cn: rec.relationCn || '',
       theme_key: rec.themeKey || '', faved: !!rec.faved, source: rec.source || 'user',
       model: rec.model || '', reply_to: rec.replyTo || '', date_key: rec.dateKey || '',
-      payload: rec.payload || null
+      payload: rec.payload || null,
+      /* at / updated_at 是 bigint（毫秒时间戳）。原来完全不传，
+         新写入的信件这两个列都是 NULL → 列表按 updated_at 排序失效、
+         卡片上的日期也显示不出来。 */
+      at: Number(rec.at) || Date.now(),
+      updated_at: Number(rec.updatedAt) || Date.now()
     };
   }
 
@@ -242,7 +247,12 @@ window.DA_MAIL = (function () {
     if ('charId' in patch) row.char_id = patch.charId;
     if ('charName' in patch) row.char_name = patch.charName;
     if ('letterType' in patch) row.letter_type = patch.letterType;
-    row.updated_at = new Date().toISOString();
+    /* letters.updated_at 是 bigint（毫秒），不能传 ISO 字符串 ——
+       PostgreSQL 会报 22P02 invalid input syntax for type bigint，
+       请求 500，前端就显示「这封信不存在或不属于你」。 */
+    row.updated_at = Date.now();
+    /* 寄出的那一刻也记下来（sent_at 同样是 bigint） */
+    if (patch.status === 'sent') row.sent_at = Date.now();
     return scoped(state.cloud.database.from('letters').update(row).eq('lid', l)).select()
       .then(function (r) { return unwrap(r, '更新信件'); })
       .then(function (r) {
