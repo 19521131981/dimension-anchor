@@ -120,6 +120,7 @@ window.DA_STORE = (function () {
       rec.id = rec.id || nid('pf');
       rec.createdAt = now();
       rec.updatedAt = now();
+      rec.local = true;   /* 本机新建的标记（见 threads.create 的说明） */
       return push(K.profiles, rec, MAX.profiles);
     },
     remove: function (id) { return drop(K.profiles, id); },
@@ -222,7 +223,7 @@ window.DA_STORE = (function () {
       for (var i = 0; i < arr.length; i++) if (arr[i].id === rec.id) { idx = i; break; }
       rec.updatedAt = now();
       if (idx >= 0) arr[idx] = Object.assign({}, arr[idx], rec);
-      else arr.unshift(rec);
+      else { rec.local = true; arr.unshift(rec); }   /* 本机新建的标记 */
       arr.sort(function (a, b) { return (b.at || 0) - (a.at || 0); });
       if (arr.length > MAX.readings) arr.length = MAX.readings;
       set(K.readings, arr);
@@ -304,7 +305,11 @@ window.DA_STORE = (function () {
         link: clone(o.link || session.get() || {}),
         readingId: o.readingId || '',
         messages: o.messages || [],
-        note: ''
+        note: '',
+        /* local = 这条是「在这台设备上新建的」。
+           用来区分本机自建与云端拉回 —— 漏洞期间误拉进来的他人记录
+           既没有 local 标记、也不在云端 id 清单里，据此判定并清理。 */
+        local: true
       };
       return push(K.threads, rec, MAX.threads);
     },
@@ -382,6 +387,7 @@ window.DA_STORE = (function () {
       if (!rec.id) {
         rec.id = nid('lt');
         rec.at = now();
+        rec.local = true;   /* 本机新建的标记（见 threads.create 的说明） */
         return push(K.letters, rec, MAX.letters);
       }
       /* 同 ID 重复保存 = 更新（防重复提交造成重复落盘） */
@@ -390,7 +396,7 @@ window.DA_STORE = (function () {
       for (var i = 0; i < arr.length; i++) if (arr[i].id === rec.id) { idx = i; break; }
       rec.updatedAt = now();
       if (idx >= 0) arr[idx] = Object.assign({}, arr[idx], rec);
-      else { rec.at = now(); arr.unshift(rec); }
+      else { rec.at = now(); rec.local = true; arr.unshift(rec); }
       if (arr.length > MAX.letters) arr.length = MAX.letters;
       set(K.letters, arr);
       return rec;

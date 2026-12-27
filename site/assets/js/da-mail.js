@@ -45,6 +45,7 @@ window.DA_MAIL = (function () {
       faved: !!r.faved, source: r.source || 'ai', model: r.model || '',
       replyTo: r.replyTo || '', dateKey: r.dateKey || r.date_key || '',
       payload: r.payload || null,
+      ownerId: r.ownerId || r.user_id || '',
       cards: r.cards || (r.payload && r.payload.cards) || null,
       at: r.at || (r.created_at ? Date.parse(r.created_at) : Date.now()),
       updatedAt: r.updatedAt || (r.updated_at ? Date.parse(r.updated_at) : Date.now())
@@ -58,6 +59,7 @@ window.DA_MAIL = (function () {
       char_id: rec.charId || '', char_name: rec.charName || '', relation_cn: rec.relationCn || '',
       theme_key: rec.themeKey || '', faved: !!rec.faved, source: rec.source || 'user',
       model: rec.model || '', reply_to: rec.replyTo || '', date_key: rec.dateKey || '',
+      ownerId: rec.ownerId || '',
       payload: rec.payload || null,
       /* at / updated_at 是 bigint（毫秒时间戳）。原来完全不传，
          新写入的信件这两个列都是 NULL → 列表按 updated_at 排序失效、
@@ -392,7 +394,8 @@ window.DA_MAIL = (function () {
       body: rec.body, signature: rec.signature, mood: rec.mood, letterType: rec.letterType,
       charId: rec.charId, charName: rec.charName, relationCn: rec.relationCn, themeKey: rec.themeKey,
       faved: !!rec.faved, source: rec.source || 'user', model: rec.model || '', replyTo: rec.replyTo || '',
-      dateKey: rec.dateKey || '', payload: rec.payload || null, at: rec.at || Date.now()
+      dateKey: rec.dateKey || '', payload: rec.payload || null, at: rec.at || Date.now(),
+      local: true   /* 本机新建的标记（见 da-store.js threads.create 的说明） */
     });
     return rec;
   }

@@ -21,19 +21,52 @@ window.DA_ARCHIVE = (function () {
 
   if (!S) return { missing: true };
 
+  /* ── 归属过滤（防越权显示的最后一道防线）───────────────────
+     2026-12-27 之前，后端在未登录时给 data.table 不加任何归属条件，
+     任何人都能把全站传讯/解读/角色档案拉进本机 ——
+     于是传讯页的「曾经接通过的信号」会显示别人的角色与完整聊天。
+     后端已封堵（未登录一律 401），这里再加显示层过滤：
+     只显示属于当前账号、或本机自己新建的记录。
+     判据：ownerId === 当前 uid，或带 local 标记（本机新建）。
+     未登录时只显示本机新建的（local 标记）。 */
+  function me() {
+    try {
+      var au = window.DA_AUTH;
+      return (au && au.uid) ? String(au.uid()) : '';
+    } catch (e) { return ''; }
+  }
+  function mine(rec) {
+    if (!rec) return false;
+    var m = me();
+    if (rec.local) return true;                 /* 本机新建的 */
+    if (rec.ownerId) return !!m && rec.ownerId === m;
+    /* 没有标记的：登录后视为不可信（可能是漏洞期间拉进来的），未登录也视为不可信。
+       本机自建但没标记的老数据会暂时看不到 —— 等同步时补上 local/ownerId 即可恢复。 */
+    return false;
+  }
+  function myList(bucket) {
+    try { return (bucket && bucket.list ? bucket.list() : []).filter(mine); }
+    catch (e) { return []; }
+  }
+
   /* ── 计数：占卜 + 传讯 + 来信 ─────────────────────────────── */
   function letterList() {
     try {
       var arr = S.letters.list().filter(function (l) {
-        return l.direction === 'in' && l.status !== 'draft';
+        if (l.direction !== 'in' || l.status === 'draft') return false;
+        /* 同理过滤：别人的来信不该出现在我的档案室里 */
+        if (l.local) return true;
+        var m = me();
+        if (l.ownerId) return !!m && l.ownerId === m;
+        return false;
       });
       return arr;
     } catch (e) { return []; }
   }
 
   function counts() {
-    var rs = S.readings.list();
-    var ts = S.threads.list();
+    var rs = myList(S.readings);
+    var ts = myList(S.threads);
     var ls = letterList();
     var total = rs.length + ts.length + ls.length;
     return { readings: rs.length, threads: ts.length, letters: ls.length, total: total };
@@ -122,7 +155,7 @@ window.DA_ARCHIVE = (function () {
     }
 
     /* ① 长期档案（用户手动保存的 + 传讯确认时自动建的） */
-    S.profiles.list().forEach(function (p) {
+    myList(S.profiles).forEach(function (p) {
       var d = ensure('p:' + p.id);
       d.profileId = p.id;
       d.profile = p;
@@ -140,7 +173,7 @@ window.DA_ARCHIVE = (function () {
     });
 
     /* ② 传讯会话 */
-    S.threads.list().forEach(function (t) {
+    myList(S.threads).forEach(function (t) {
       var d = null;
       if (t.profileId && map['p:' + t.profileId]) d = map['p:' + t.profileId];
       var nm = t.link && t.link.subjectName;
@@ -164,7 +197,7 @@ window.DA_ARCHIVE = (function () {
     });
 
     /* ③ 梦占记录 */
-    S.readings.list().forEach(function (r) {
+    myList(S.readings).forEach(function (r) {
       var d = null;
       if (r.profileId && map['p:' + r.profileId]) d = map['p:' + r.profileId];
       var nm = r.link && r.link.subjectName;

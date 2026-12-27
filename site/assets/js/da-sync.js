@@ -35,9 +35,33 @@
 
   var busy = false, lastRun = 0, lastPush = 0;
 
-  /* 清理「不属于当前账号」的云端记录 → 已并入 pull() 末尾的 sweep()，
-     判据是「云端返回的 id 清单」，比单看 ownerId 可靠
-     （漏洞期间误拉进来的记录没有 ownerId 标记）。 */
+  /* 云端返回的 id 集合 = 「属于我的」的权威清单。
+     ★ 判据是「不在清单里」，不是「ownerId 不对」——
+     漏洞期间误拉进来的记录既没有 ownerId 也没有在清单里，
+     只看 ownerId 会漏掉它们（这是第一版清理逻辑没生效的原因）。
+     不在清单里的本机记录就是外来数据（用户自己的记录 push 时已上云，会在清单里）。 */
+  var mineIds = { threads: {}, readings: {}, profiles: {} };
+
+  function sweepAll(st, me) {
+    if (!st || !me) return 0;
+    var gone = 0;
+    ['threads', 'readings', 'profiles'].forEach(function (kind) {
+      var bucket = st[kind];
+      if (!bucket || !bucket.list || !bucket.remove) return;
+      var set = mineIds[kind];
+      var arr = (bucket.list() || []).slice();
+      arr.forEach(function (r) {
+        if (!r || !r.id) return;
+        if (r.local) return;                         /* 本机新建的 → 保留 */
+        if (set[r.id]) return;                       /* 在云端清单里 → 是我的 */
+        if (r.ownerId && r.ownerId === me) return;   /* 明确是我的 */
+        /* 剩下的：既没有 local 标记、又不在我的云端清单里
+           = 漏洞期间从全站误拉进来的他人记录 → 删 */
+        try { bucket.remove(r.id); gone++; } catch (e) {}
+      });
+    });
+    return gone;
+  }
 
   function pull() {
     var c = client(), st = S();
@@ -45,25 +69,7 @@
     var au = window.DA_AUTH;
     var me = (au && au.uid) ? au.uid() : '';
     var n = 0;
-    /* 云端返回的 id 集合 = 「属于我的」的权威清单。
-       本机里不在这份清单里的记录，就是漏洞期间误拉进来的别人的数据，
-       同步完直接清掉（用户的记录 push 时已上云，会出现在清单里）。 */
-    var mineIds = { threads: {}, readings: {}, profiles: {} };
-
-    function sweep(kind, bucket) {
-      if (!bucket || !bucket.list || !bucket.remove) return 0;
-      var set = mineIds[kind];
-      var arr = (bucket.list() || []).slice();
-      var gone = 0;
-      arr.forEach(function (r) {
-        if (!r || !r.id) return;
-        if (set[r.id]) return;                 /* 我的 → 保留 */
-        if (r.ownerId && r.ownerId !== me) {   /* 明确是别人的 → 删 */
-          try { bucket.remove(r.id); gone++; } catch (e) {}
-        }
-      });
-      return gone;
-    }
+    mineIds.threads = {}; mineIds.readings = {}; mineIds.profiles = {};
 
     return c.database.from('da_threads').select('*').then(function (r) {
       ((r && r.data) || []).forEach(function (t) {
@@ -97,17 +103,6 @@
         st.profiles.save(Object.assign({}, x.payload || {}, { id: x.id, ownerId: x.user_id || me || '' }));
         n++;
       });
-      /* 清掉本机里属于别人的记录 */
-      var gone = 0;
-      gone += sweep('threads', st.threads);
-      gone += sweep('readings', st.readings);
-      gone += sweep('profiles', st.profiles);
-      if (gone) {
-        try {
-          console.warn('[da-sync] 已清理本机里属于其他账号的记录 ' + gone + ' 条');
-          window.dispatchEvent(new CustomEvent('da:purged', { detail: { removed: gone } }));
-        } catch (e) {}
-      }
       return n;
     }).catch(function () { return 0; });
   }
@@ -117,9 +112,16 @@
     if (!c || !c.database || !st) return Promise.resolve(0);
     var au = window.DA_AUTH;
     var me = (au && au.uid) ? au.uid() : '';
-    /* 只推属于自己的：漏洞期间本机可能混进别人的记录，
-       推上去等于把别人的聊天写进云端（后端会按 user_id 覆盖，但记录 id 会残留）。 */
-    function mine(r) { return !me || !r.ownerId || r.ownerId === me; }
+    /* 只推属于自己的。
+       判据：①本机新建的（local 标记）②在云端 id 清单里的（说明是我的）。
+       没有 local 标记又不在清单里的 = 漏洞期间误拉进来的外来数据，
+       既不能推（会把别人的聊天写进云端）也不能留（sweep 会删掉）。 */
+    function mine(r) {
+      if (!me) return false;
+      if (r.local) return true;
+      if (r.ownerId) return r.ownerId === me;
+      return !!mineIds.threads[r.id];
+    }
     var t = (st.threads.list() || []).filter(mine).map(function (x) {
       return {
         id: x.id, title: x.title || '', profile_id: x.profileId || '', reading_id: x.readingId || '',
@@ -127,10 +129,20 @@
         at: x.at || 0, updated_at: x.updatedAt || x.at || 0
       };
     });
-    var rd = (st.readings.list() || []).filter(mine).map(function (x) {
+    var rd = (st.readings.list() || []).filter(function (r) {
+      if (!me) return false;
+      if (r.local) return true;
+      if (r.ownerId) return r.ownerId === me;
+      return !!mineIds.readings[r.id];
+    }).map(function (x) {
       return { id: x.id, payload: x, at: x.at || 0 };
     });
-    var pf = (st.profiles.list() || []).filter(mine).map(function (x) {
+    var pf = (st.profiles.list() || []).filter(function (r) {
+      if (!me) return false;
+      if (r.local) return true;
+      if (r.ownerId) return r.ownerId === me;
+      return !!mineIds.profiles[r.id];
+    }).map(function (x) {
       return { id: x.id, payload: x, at: x.createdAt || x.at || 0 };
     });
     var jobs = [];
@@ -174,11 +186,31 @@
     if (busy || !signedIn()) return Promise.resolve(0);
     if (!force && Date.now() - lastRun < 30000) return Promise.resolve(0);
     busy = true; lastRun = Date.now();
+    var st = S();
+    var au = window.DA_AUTH;
+    var me = (au && au.uid) ? au.uid() : '';
     /* 先 push 再 pull：
        用户刚在本机新建的记录先上云，pull 的「云端 id 清单」才会包含它，
        否则会被当成外来数据清掉。 */
     return device().then(push).then(pull).then(function (n) {
       busy = false; lastPush = Date.now();
+      /* 清理本机里不属于当前账号的记录（漏洞期间误拉进来的）。
+         放在 push + pull 之后：此时云端 id 清单才是可靠的判据。
+         只有云端确实返回了我的数据时才清扫 ——
+         万一 pull 失败拿到空清单，清扫会把用户自己的本机记录也删掉。 */
+      var gone = 0;
+      try {
+        var gotMine = (mineIds.threads && Object.keys(mineIds.threads).length) ||
+                      (mineIds.profiles && Object.keys(mineIds.profiles).length) ||
+                      (mineIds.readings && Object.keys(mineIds.readings).length);
+        if (gotMine) gone = sweepAll(st, me);
+      } catch (e) {}
+      if (gone) {
+        try {
+          console.warn('[da-sync] 已清理本机里属于其他账号的记录 ' + gone + ' 条');
+          window.dispatchEvent(new CustomEvent('da:purged', { detail: { removed: gone } }));
+        } catch (e) {}
+      }
       announce();
       return n;
     }).catch(function () { busy = false; announce(); return 0; });
