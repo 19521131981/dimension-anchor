@@ -49,19 +49,38 @@
      - 云端说「查无此条」→ 本机自建、只是还没上云 → 保留，等 push 认领上去 */
   function reconcileLocal(st) {
     var c = client();
-    if (!c || !c.database || typeof c.database.rpc !== 'function') return Promise.resolve(0);
+    var au = window.DA_AUTH;
+    var me = (au && au.uid) ? String(au.uid()) : '';
     var byKind = { threads: [], readings: [], profiles: [] };
+    var goneDirect = 0;
     ['threads', 'readings', 'profiles'].forEach(function (kind) {
       var bucket = st[kind];
       if (!bucket || !bucket.list) return;
       (bucket.list() || []).forEach(function (r) {
         if (!r || !r.id || r.local) return;
-        if (r.ownerId) return;                 /* 已有归属，不动 */
-        byKind[kind].push(r.id);
+        if (r.ownerId) {
+          /* ★ ownerId 明确是别人的 → 直接删，不用问云端。
+             12-27 早上的旧版 pull 会给所有记录打 ownerId
+             （那时后端还没过滤、全表返回），
+             所以污染数据带着「别人的 ownerId」——
+             以前这里写成「已有归属，不动」，导致它们永远删不掉。 */
+          if (me && r.ownerId !== me) {
+            try { bucket.remove(r.id); goneDirect++; } catch (e) {}
+          }
+          return;
+        }
+        byKind[kind].push(r.id);   /* 无标记 → 问云端确认 */
       });
     });
+    if (goneDirect) {
+      try {
+        console.warn('[da-sync] 已清理本机里属于其他账号的记录 ' + goneDirect + ' 条');
+        window.dispatchEvent(new CustomEvent('da:purged', { detail: { removed: goneDirect } }));
+      } catch (e) {}
+    }
+    if (!c || !c.database || typeof c.database.rpc !== 'function') return Promise.resolve(goneDirect);
     var kinds = Object.keys(byKind).filter(function (k) { return byKind[k].length; });
-    if (!kinds.length) { reconciled = true; return Promise.resolve(0); }
+    if (!kinds.length) { reconciled = true; return Promise.resolve(goneDirect); }
     var jobs = kinds.map(function (kind) {
       return c.database.rpc('da_foreign_check', { kind: kind, ids: byKind[kind] })
         .then(function (r) {
@@ -94,7 +113,7 @@
       /* 只有全部问成功，才敢在 push 时认领无标记记录 */
       var allOk = a.every(function (x) { return x && x.ok; });
       if (allOk) reconciled = true;
-      var gone = a.reduce(function (x, y) { return x + (y && y.gone ? y.gone : 0); }, 0);
+      var gone = goneDirect + a.reduce(function (x, y) { return x + (y && y.gone ? y.gone : 0); }, 0);
       var claimed = a.reduce(function (x, y) { return x + (y && y.claimed ? y.claimed : 0); }, 0);
       if (claimed) {
         try {
