@@ -352,8 +352,122 @@ window.DA_ARCHIVE_UI = (function () {
     document.body.style.overflow = '';
   }
 
+  /* ══ 星笺：一次传讯整理成的、可以拿出去的条目 ══ */
+  var SN = window.DA_STARNOTE;
+  var snNotes = [];
+
+  function snTime(ts) {
+    try {
+      var d = new Date(ts || Date.now());
+      return (d.getMonth() + 1) + ' 月 ' + d.getDate() + ' 日 · ' +
+        String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0');
+    } catch (e) { return ''; }
+  }
+  function snPreview(note) {
+    var ta = (note.msgs || []).filter(function (m) { return m.r === 'ta'; });
+    var t = ta.length ? (ta[ta.length - 1].t || '') : ((note.msgs || [])[0] || {}).t || '';
+    return String(t).slice(0, 40);
+  }
+  function renderStarNotes() {
+    var sec = $('#snSec'), grid = $('#snGrid'), empty = $('#snEmpty');
+    if (!sec || !grid || !SN) return;
+    if (!snNotes.length) {
+      sec.hidden = true;
+      return;
+    }
+    sec.hidden = false;
+    if (empty) empty.hidden = true;
+    grid.innerHTML = snNotes.map(function (n, i) {
+      var cnt = (n.msgs || []).length;
+      return '<article class="sn-card" data-sn="' + i + '">' +
+        '<div class="sn-card__thumb" data-sn-open="' + i + '"><span class="sn-card__ph">✦</span></div>' +
+        '<div class="sn-card__in">' +
+        '<p class="sn-card__kind">星笺 No.' + String(i + 1).padStart(2, '0') + '</p>' +
+        '<p class="sn-card__name">' + esc(n.name || n.title || '未确认的信号') + '</p>' +
+        '<p class="sn-card__meta">' + esc(snTime(n.at)) + ' · ' + cnt + ' 句</p>' +
+        '<p class="sn-card__pre">' + esc(snPreview(n)) + '</p>' +
+        '<div class="sn-card__acts">' +
+        '<button class="sn-btn" type="button" data-sn-img="' + i + '">保存成图</button>' +
+        '<button class="sn-btn sn-btn--ghost" type="button" data-sn-txt="' + i + '">复制全文</button>' +
+        '</div></div></article>';
+    }).join('');
+
+    Array.prototype.forEach.call(grid.querySelectorAll('[data-sn-img]'), function (b) {
+      b.addEventListener('click', function (e) {
+        e.stopPropagation();
+        var n = snNotes[Number(b.getAttribute('data-sn-img'))];
+        if (!n) return;
+        toast('正在画…');
+        SN.render(n).then(function (url) {
+          openSnImage(n, url);
+        }).catch(function () { toast('这次没能画出来'); });
+      });
+    });
+    Array.prototype.forEach.call(grid.querySelectorAll('[data-sn-txt]'), function (b) {
+      b.addEventListener('click', function (e) {
+        e.stopPropagation();
+        var n = snNotes[Number(b.getAttribute('data-sn-txt'))];
+        if (!n) return;
+        SN.copy(n).then(function (ok) {
+          toast(ok ? '已复制，去粘贴给谁看吧' : '复制没成功，长按选文字也行');
+        });
+      });
+    });
+    Array.prototype.forEach.call(grid.querySelectorAll('[data-sn-open]'), function (b) {
+      b.addEventListener('click', function () {
+        var n = snNotes[Number(b.getAttribute('data-sn-open'))];
+        if (n) openSnImage(n, null);
+      });
+    });
+  }
+
+  /* 打开一张星笺：优先显示已画好的长图，没有就现画一张 */
+  function openSnImage(note, url) {
+    var body = $('#arPopBody');
+    if (!body) return;
+    var show = function (u) {
+      body.innerHTML =
+        '<div class="sn-pop">' +
+        '<p class="sn-pop__kind">星笺</p>' +
+        '<p class="sn-pop__name">' + esc(note.name || note.title || '未确认的信号') + '</p>' +
+        '<img class="sn-pop__img" alt="星笺" src="' + u + '">' +
+        '<p class="sn-pop__hint">长按图片可以保存 · 也可以直接发给谁</p>' +
+        '<div class="sn-pop__acts">' +
+        '<button class="sn-btn" type="button" data-sn-save>保存到本地</button>' +
+        '<button class="sn-btn sn-btn--ghost" type="button" data-sn-copy>复制全文</button>' +
+        '</div></div>';
+      var sv = body.querySelector('[data-sn-save]');
+      if (sv) sv.addEventListener('click', function () {
+        var a = document.createElement('a');
+        a.href = u;
+        a.download = '星笺-' + (note.name || '传讯') + '.png';
+        document.body.appendChild(a); a.click(); document.body.removeChild(a);
+        toast('已存下');
+      });
+      var cp = body.querySelector('[data-sn-copy]');
+      if (cp) cp.addEventListener('click', function () {
+        SN.copy(note).then(function (ok) { toast(ok ? '已复制全文' : '复制没成功'); });
+      });
+    };
+    if (url) { show(url); $('#arPop').hidden = false; document.body.style.overflow = 'hidden'; return; }
+    toast('正在画…');
+    SN.render(note).then(function (u) {
+      show(u);
+      $('#arPop').hidden = false;
+      document.body.style.overflow = 'hidden';
+    }).catch(function () { toast('这次没能画出来'); });
+  }
+
+  function loadStarNotes() {
+    if (!SN) return;
+    SN.list().then(function (notes) {
+      snNotes = (notes || []).sort(function (a, b) { return (b.at || 0) - (a.at || 0); });
+      renderStarNotes();
+    }).catch(function () {});
+  }
+
   /* ══ 启动 ══ */
-  function refresh() { A.unlocked() ? renderOpen() : renderLocked(); }
+  function refresh() { A.unlocked() ? renderOpen() : renderLocked(); loadStarNotes(); }
 
   function boot() {
     $('#arPop').addEventListener('click', function (e) {

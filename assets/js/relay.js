@@ -1386,7 +1386,15 @@ window.DA_RELAY = (function () {
           if (willCharge && A) A.refund();
           setSentCount(Math.max(0, sentCount() - 1));
           refreshQuota();
-        } else if (willCharge && A) A.settle();
+        } else {
+          if (willCharge && A) A.settle();
+          /* 这一轮真的说上话了 → 把它整理成一张星笺（可分享的条目） */
+          try {
+            if (window.DA_STARNOTE) {
+              window.DA_STARNOTE.fromThread(S.threads.get(state.thread.id));
+            }
+          } catch (e) {}
+        }
       });
     }).catch(function (e) {
       clearTimeout(readTimer);
