@@ -201,7 +201,16 @@
       var ch = text[i];
       if (ch === '\n') { out.push(line); line = ''; continue; }
       var test = line + ch;
-      if (ctx.measureText(test).width > maxW && line) { out.push(line); line = ch; }
+      if (ctx.measureText(test).width > maxW && line) {
+        /* 下一行只剩一两个字就难看，把上一个字挪下来一起 */
+        var rest = text.slice(i + 1);
+        if (rest.length <= 2 && out.length) {
+          out[out.length - 1] = out[out.length - 1] + ch;
+          line = '';
+          continue;
+        }
+        out.push(line); line = ch;
+      }
       else line = test;
     }
     if (line) out.push(line);
@@ -216,7 +225,7 @@
   var GAP = 16;           /* 气泡之间的间隔 */
   var FS = 21;            /* 正文字号 */
   var LH = 32;            /* 行高 */
-  var MAXBUB = 520;       /* 气泡最大宽 */
+  var MAXBUB = 470;       /* 气泡最大宽 */
 
   /* 圆角矩形路径 */
   function roundRect(ctx, x, y, w, h, r) {
@@ -246,11 +255,16 @@
       (note.msgs || []).forEach(function (msg) {
         var isMe = msg.r === 'me';
         var lines = wrap(mc, msg.t, MAXBUB - 28);
+        /* 气泡宽度随文字自适应：短的句子就该短，不然会压到头像上 */
+        var widest = 0;
+        lines.forEach(function (ln) { widest = Math.max(widest, mc.measureText(ln).width); });
+        var bubW = Math.max(88, Math.min(MAXBUB, Math.ceil(widest) + 30));
         var card = (!isMe && msg.c) ? cardName(msg.c) : '';
-        var cardLines = card ? wrap(mc, card, MAXBUB - 28) : [];
+        var cardLines = card ? wrap(mc, card, bubW - 28) : [];
+        cardLines.forEach(function (ln) { /* 牌面不能比气泡宽 */ });
         var bubH = 20 + lines.length * LH + (cardLines.length ? 8 + cardLines.length * 22 : 0);
         blocks.push({
-          me: isMe, lines: lines, cardLines: cardLines, bubH: bubH
+          me: isMe, lines: lines, cardLines: cardLines, bubH: bubH, bubW: bubW
         });
         y += bubH + GAP;
       });
@@ -269,17 +283,15 @@
         ctx.beginPath(); ctx.rect(0, paperH - 1, W, H - paperH + 1); ctx.clip();
         ctx.drawImage(img, 0, 0, W, paperH, 0, paperH - 40, W, H - paperH + 40);
         ctx.restore();
-        /* 底部压一层暗，让落款字看得清 */
-        var gr = ctx.createLinearGradient(0, H - 260, 0, H);
-        gr.addColorStop(0, 'rgba(6,4,14,0)');
-        gr.addColorStop(1, 'rgba(6,4,14,.55)');
-        ctx.fillStyle = gr; ctx.fillRect(0, H - 260, W, 260);
-      } else {
-        var gr2 = ctx.createLinearGradient(0, H - 200, 0, H);
-        gr2.addColorStop(0, 'rgba(6,4,14,0)');
-        gr2.addColorStop(1, 'rgba(6,4,14,.5)');
-        ctx.fillStyle = gr2; ctx.fillRect(0, H - 200, W, 200);
       }
+
+      /* 压一层暗：底图本身很亮（天使、金光），不加这层文字读不清 */
+      var veil = ctx.createLinearGradient(0, 0, 0, H);
+      veil.addColorStop(0, 'rgba(10,6,22,.52)');
+      veil.addColorStop(.45, 'rgba(10,6,22,.40)');
+      veil.addColorStop(1, 'rgba(6,4,14,.72)');
+      ctx.fillStyle = veil;
+      ctx.fillRect(0, 0, W, H);
 
       /* 顶部：名字 + 关系 + 日期 */
       var name = note.name || note.title || '未确认的信号';
@@ -299,10 +311,19 @@
       /* 气泡 */
       var yy = PAD_TOP;
       blocks.forEach(function (b) {
-        var bubW = Math.min(MAXBUB, W - PAD_X * 2 - AVA - 12);
+        var bubW = b.bubW;
         var bubH = b.bubH;
-        var bx = b.me ? (W - PAD_X - bubW) : (PAD_X + AVA + 12);
-        var ax = b.me ? (W - PAD_X - AVA) : PAD_X;
+        /* 头像在气泡外面：TA 的头像在气泡左边，你的头像在气泡右边。
+           两边都留出间距，别让半透明的圆牌盖住气泡边缘。 */
+        var GAPAV = 16;
+        var bx, ax;
+        if (b.me) {
+          ax = W - PAD_X - AVA;                 /* 头像最靠右 */
+          bx = ax - GAPAV - bubW;               /* 气泡在头像左边 */
+        } else {
+          ax = PAD_X;                           /* 头像最靠左 */
+          bx = PAD_X + AVA + GAPAV;             /* 气泡在头像右边 */
+        }
 
         /* 头像圆牌 */
         var g = ctx.createLinearGradient(ax, yy, ax + AVA, yy + AVA);
@@ -337,12 +358,12 @@
         ctx.font = FONT;
         ctx.fillStyle = b.me ? '#FFF7E8' : '#EDE6FA';
         var ty = yy + 10 + FS;
-        b.lines.forEach(function (ln, i) { ctx.fillText(ln, bx + 14, ty + i * LH); });
+        b.lines.forEach(function (ln, i) { ctx.fillText(ln, bx + 16, ty + i * LH); });
         if (b.cardLines.length) {
           ty += b.lines.length * LH + 8;
           ctx.font = '400 16px "PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif';
           ctx.fillStyle = 'rgba(206,184,240,.72)';
-          b.cardLines.forEach(function (ln, i) { ctx.fillText(ln, bx + 14, ty + 14 + i * 22); });
+          b.cardLines.forEach(function (ln, i) { ctx.fillText(ln, bx + 16, ty + 14 + i * 22); });
         }
 
         yy += bubH + GAP;
