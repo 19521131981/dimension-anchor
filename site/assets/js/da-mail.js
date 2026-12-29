@@ -76,7 +76,11 @@ window.DA_MAIL = (function () {
     if (window.AbortController) {
       ctrl = new AbortController(); timer = setTimeout(function () { ctrl.abort(); }, 2500);
     }
-    return fetch('/api/letters?probe=1', { headers: { 'x-device-id': state.device }, signal: ctrl && ctrl.signal })
+    /* 探测新后端是否可用。
+       原来打的是 /api/letters?probe=1 —— 那是旧 WorkBuddy 后端的接口，
+       迁移后已经不存在，每次都 404：
+       既白跑请求，又让 probe 误判「云端不可用」。改打新后端的 health。 */
+    return fetch('/api/da-v2?r=health', { headers: { 'x-device-id': state.device }, signal: ctrl && ctrl.signal })
       .then(function (r) {
         if (timer) clearTimeout(timer);
         if (!r.ok) return false;
