@@ -358,7 +358,10 @@ window.DA_ARCHIVE_UI = (function () {
 
   function snTime(ts) {
     try {
-      var d = new Date(ts || Date.now());
+      /* 时间戳从云端读回来可能是字符串，先转成数字再 new Date */
+      var n = Number(ts);
+      var d = new Date(isFinite(n) && n > 0 ? n : Date.now());
+      if (isNaN(d.getTime())) return '';
       return (d.getMonth() + 1) + ' 月 ' + d.getDate() + ' 日 · ' +
         String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0');
     } catch (e) { return ''; }

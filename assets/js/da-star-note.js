@@ -90,7 +90,9 @@
         var rows = (r && r.data) || [];
         return rows.map(function (x) {
           var p = x.payload || {};
-          p.id = x.id; p.threadId = x.thread_id; p.at = x.at || p.at || 0;
+          p.id = x.id; p.threadId = x.thread_id;
+          /* 时间戳统一成数字：jsonb 里读回来可能是字符串 */
+          var n = Number(x.at); p.at = isFinite(n) ? n : (Number(p.at) || Date.now());
           return p;
         }).filter(function (p) { return p && p.id && (p.msgs || []).length; });
       })
@@ -261,7 +263,6 @@
         var bubW = Math.max(88, Math.min(MAXBUB, Math.ceil(widest) + 30));
         var card = (!isMe && msg.c) ? cardName(msg.c) : '';
         var cardLines = card ? wrap(mc, card, bubW - 28) : [];
-        cardLines.forEach(function (ln) { /* 牌面不能比气泡宽 */ });
         var bubH = 20 + lines.length * LH + (cardLines.length ? 8 + cardLines.length * 22 : 0);
         blocks.push({
           me: isMe, lines: lines, cardLines: cardLines, bubH: bubH, bubW: bubW
@@ -381,7 +382,10 @@
 
   function fmtDate(ts) {
     try {
-      var d = new Date(ts || Date.now());
+      /* 从云端读回的时间戳可能是字符串，先转数字 */
+      var n = Number(ts);
+      var d = new Date(isFinite(n) && n > 0 ? n : Date.now());
+      if (isNaN(d.getTime())) return '';
       return d.getFullYear() + ' 年 ' + (d.getMonth() + 1) + ' 月 ' + d.getDate() + ' 日';
     } catch (e) { return ''; }
   }
