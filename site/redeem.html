@@ -23,6 +23,7 @@
       radial-gradient(120% 80% at 50% 0%, rgba(66, 48, 110, .55), transparent 60%),
       linear-gradient(180deg, #0d0818, #070512);
     min-height: 100vh;
+    overflow-x: hidden;
   }
   .box {
     width: 100%; max-width: 420px;
@@ -31,6 +32,12 @@
     border-radius: 16px;
     padding: 30px 26px 26px;
     text-align: center;
+    box-sizing: border-box;
+  }
+  @media (max-width: 400px) {
+    .box { padding: 24px 18px 22px; }
+    .row { flex-direction: column; }
+    button { width: 100%; }
   }
   .k { margin: 0 0 8px; font-size: 11px; letter-spacing: .22em; color: rgba(206, 184, 240, .6); }
   h1 { margin: 0 0 6px; font-size: 19px; font-weight: 500; letter-spacing: .06em; }
