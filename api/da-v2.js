@@ -4,7 +4,7 @@
 const {
   json, bad, env, sql, one, many, bearer, verifyJwt, requireUser,
   authSend, authVerify, callRpc, tableQuery, audit, sessionFor, ensureSecrets, exchangeLegacy,
-  bindEmail, updateProfile
+  bindEmail, updateProfile, redeemCode
 } = require('../lib/da-lib.js');
 const CORE = require('../lib/interpret-core.js');
 
@@ -45,6 +45,13 @@ async function handler(req, res) {
 
     if (route === 'auth.send' && req.method === 'POST')
       return send(res, await authSend(bodyOf(req)));
+
+    /* 免登录兑换码：外部 agent 拿码直接换次数，不带 token。
+       刻意放在 requireUser 之前 —— 它本来就不需要登录。 */
+    if (route === 'code.redeem' && req.method === 'POST') {
+      const body = bodyOf(req) || {};
+      return send(res, await redeemCode(body.code || body.c));
+    }
 
     if (route === 'auth.verify' && req.method === 'POST')
       return send(res, await authVerify(bodyOf(req)));

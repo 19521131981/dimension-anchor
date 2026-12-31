@@ -1,0 +1,128 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>兑换码 · 维度锚点</title>
+<meta name="robots" content="noindex, nofollow" />
+<link rel="stylesheet" href="assets/css/typography.css?v=20261128f" />
+<link rel="stylesheet" href="assets/css/ambient.css?v=20261128f" />
+<style>
+  :root {
+    --ink: #EDE6FA;
+    --dim: rgba(206, 194, 226, .72);
+    --gold: #F0DDB0;
+    --line: rgba(206, 184, 240, .22);
+  }
+  html, body { height: 100%; margin: 0; }
+  body {
+    display: grid; place-items: center; padding: 28px 20px;
+    font-family: var(--font-sans, "PingFang SC", "Hiragino Sans GB", sans-serif);
+    color: var(--ink);
+    background:
+      radial-gradient(120% 80% at 50% 0%, rgba(66, 48, 110, .55), transparent 60%),
+      linear-gradient(180deg, #0d0818, #070512);
+    min-height: 100vh;
+  }
+  .box {
+    width: 100%; max-width: 420px;
+    background: linear-gradient(168deg, rgba(40, 28, 74, .72), rgba(18, 12, 34, .82));
+    border: 0.5px solid var(--line);
+    border-radius: 16px;
+    padding: 30px 26px 26px;
+    text-align: center;
+  }
+  .k { margin: 0 0 8px; font-size: 11px; letter-spacing: .22em; color: rgba(206, 184, 240, .6); }
+  h1 { margin: 0 0 6px; font-size: 19px; font-weight: 500; letter-spacing: .06em; }
+  .lede { margin: 0 0 22px; font-size: 13px; line-height: 1.8; color: var(--dim); }
+  .row { display: flex; gap: 10px; }
+  input {
+    flex: 1 1 auto; min-width: 0;
+    padding: 13px 16px; border-radius: 10px;
+    font-size: 15px; letter-spacing: .12em; text-align: center;
+    color: var(--ink); background: rgba(10, 7, 20, .6);
+    border: 1px solid var(--line);
+    font-family: inherit;
+  }
+  input::placeholder { letter-spacing: .06em; color: rgba(206, 194, 226, .38); }
+  input:focus { outline: none; border-color: rgba(232, 207, 158, .5); }
+  button {
+    flex: 0 0 auto; padding: 13px 22px; border-radius: 10px; cursor: pointer;
+    font-size: 14px; letter-spacing: .06em; font-family: inherit;
+    color: #241a12; background: linear-gradient(160deg, #F0DDB0, #C9A87A);
+    border: 1px solid rgba(232, 207, 158, .5);
+  }
+  button:disabled { opacity: .5; cursor: default; }
+  .msg {
+    margin-top: 18px; padding: 12px 14px; border-radius: 10px;
+    font-size: 13px; line-height: 1.7;
+    border: 1px solid var(--line); background: rgba(10, 7, 20, .45);
+    display: none; white-space: pre-wrap;
+  }
+  .msg.ok { display: block; border-color: rgba(93, 202, 165, .4); }
+  .msg.err { display: block; border-color: rgba(240, 149, 123, .4); }
+  .foot { margin: 22px 0 0; font-size: 11.5px; line-height: 1.8; color: rgba(206, 194, 226, .45); }
+</style>
+</head>
+<body>
+  <main class="box">
+    <p class="k">DIMENSION ANCHOR</p>
+    <h1>兑换码</h1>
+    <p class="lede">输入你的兑换码，次数会直接记到你的通行证账号。<br>不需要登录。</p>
+
+    <div class="row">
+      <input id="code" type="text" inputmode="text" autocomplete="off"
+             autocapitalize="characters" spellcheck="false" placeholder="输入兑换码" />
+      <button id="go" type="button">兑换</button>
+    </div>
+
+    <div class="msg" id="msg"></div>
+
+    <p class="foot">
+      同一个码可以兑换的次数有限，兑换完就会失效。<br>
+      有问题可以找站点主人。
+    </p>
+  </main>
+
+<script>
+(function () {
+  var input = document.getElementById('code');
+  var btn = document.getElementById('go');
+  var msg = document.getElementById('msg');
+
+  function show(text, ok) {
+    msg.textContent = text;
+    msg.className = 'msg ' + (ok ? 'ok' : 'err');
+  }
+
+  function redeem() {
+    var code = (input.value || '').trim();
+    if (!code) { show('请先输入兑换码', false); return; }
+    btn.disabled = true;
+    btn.textContent = '兑换中…';
+    fetch('/api/da-v2?r=code.redeem', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ code: code })
+    })
+      .then(function (r) { return r.json().then(function (j) { return { ok: r.ok, j: j }; }); })
+      .then(function (x) {
+        var j = x.j || {};
+        if (j.ok) {
+          show('兑换成功 · 获得 ' + j.uses + ' 次\n当前余额 ' + j.balance + ' 次', true);
+          input.value = '';
+        } else {
+          show(j.message || '兑换失败', false);
+        }
+      })
+      .catch(function () { show('网络不太顺，稍后再试', false); })
+      .then(function () { btn.disabled = false; btn.textContent = '兑换'; });
+  }
+
+  btn.addEventListener('click', redeem);
+  input.addEventListener('keydown', function (e) { if (e.key === 'Enter') redeem(); });
+  input.focus();
+})();
+</script>
+</body>
+</html>
